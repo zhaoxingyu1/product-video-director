@@ -1,0 +1,26 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+
+# Local work products, never ship client media or renders
+/example-plan*/
+/video-project/
+/jobs.json
+/media/
+/renders/
+/cuts-*/
+/plan-*/
+/check-*/
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.m4v
+*.wav
+*.mp3
+*.m4a
+.DS_Store
