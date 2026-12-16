@@ -1,0 +1,151 @@
+{
+  "demo_only": true,
+  "assets": {
+    "order": {
+      "file": "media/order.mp4",
+      "kind": "capture",
+      "description": "假设的商品订单与可用量，示例未附实际素材",
+      "cleared": false
+    },
+    "stock": {
+      "file": "media/stock.mp4",
+      "kind": "capture",
+      "description": "假设的商品库存与锁定明细，示例未附实际素材",
+      "cleared": false
+    }
+  },
+  "topics": [
+    {
+      "id": "availability",
+      "title": "演示数据｜这张订单今天能发齐吗？",
+      "goal": "单功能演示",
+      "audience": "销售",
+      "decision": "能否答应足量交付",
+      "object": "演示商品 A，订单 DEMO-01",
+      "evidence": "待核实。演示订单需要20件，同一仓库同一时刻账面100件，锁定90件，可用10件。仅按当前可用量判断。",
+      "verified": false,
+      "next_step": "核对锁定明细后再回复客户",
+      "seconds": 15,
+      "marketing": true,
+      "hooks": [
+        {
+          "asset": "order",
+          "visual": "同一张演示订单的需求量 20 和可用量 10 同框",
+          "line": "要发20件，为什么只够10件？"
+        },
+        {
+          "asset": "stock",
+          "visual": "锁定明细与库存合计同框",
+          "line": "库存100件，90件锁在哪？"
+        },
+        {
+          "asset": "order",
+          "visual": "先展示订单缺口并保留商品名",
+          "line": "这张单还差10件"
+        }
+      ],
+      "shots": [
+        {
+          "role": "before",
+          "asset": "order",
+          "in": 0,
+          "duration": 3,
+          "visual": "取所选开头",
+          "direction": "第一帧即看清订单与可用量，保持演示数据标识",
+          "caption": "首镜自动采用选中开头"
+        },
+        {
+          "role": "action",
+          "asset": "stock",
+          "in": 0,
+          "duration": 2,
+          "visual": "点击该商品的库存占用入口",
+          "direction": "让光标离开数字，保留商品名",
+          "caption": "查这件商品的库存"
+        },
+        {
+          "role": "result",
+          "asset": "stock",
+          "in": 2,
+          "duration": 4,
+          "visual": "出现真实锁定明细，核对合计与库存",
+          "direction": "固定读数，保留单位，核对同仓同商品",
+          "caption": "库存100件，已锁定90件"
+        },
+        {
+          "role": "result",
+          "asset": "order",
+          "in": 3,
+          "duration": 3,
+          "visual": "回到同一订单，确认可用10件",
+          "direction": "保留需求量与可用量",
+          "caption": "现在可用10件，还差10件"
+        },
+        {
+          "role": "cta",
+          "asset": "order",
+          "in": 6,
+          "duration": 3,
+          "visual": "在同一张订单上停留",
+          "direction": "引导核实，不承诺未来交货时间",
+          "caption": "承诺交期前，先核对可用量"
+        }
+      ],
+      "versions": [
+        {
+          "id": "stock-mobile",
+          "platform": "视频号",
+          "ratio": "9:16",
+          "hook": 1,
+          "soundtrack": "silent",
+          "framing": [
+            [
+              600,
+              0,
+              608,
+              1080
+            ],
+            [
+              440,
+              0,
+              608,
+              1080
+            ],
+            [
+              440,
+              0,
+              608,
+              1080
+            ],
+            [
+              600,
+              0,
+              608,
+              1080
+            ],
+            [
+              600,
+              0,
+              608,
+              1080
+            ]
+          ]
+        },
+        {
+          "id": "stock-web",
+          "platform": "官网",
+          "ratio": "16:9",
+          "hook": 1,
+          "soundtrack": "silent",
+          "framing": [
+            "fit",
+            "fit",
+            "fit",
+            "fit",
+            "fit"
+          ]
+        }
+      ]
+    }
+  ]
+}
