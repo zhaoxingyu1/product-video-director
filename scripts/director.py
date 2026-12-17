@@ -44,8 +44,71 @@ def normalize(s):
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", s).casefold())
 
 
+LAUNCH = {"launch", "spotlight"}
+MODES = LAUNCH | {"demo", "solution", "tutorial"}
+LAUNCH_ROLES = ROLES | {"reveal", "proof", "brand"}
+LAUNCH_CHECKS = {
+    1: "第一眼的焦点在哪里？",
+    3: "观众在期待哪个变化？",
+    5: "看得出产品有什么特点吗？",
+    8: "哪一处真实产品依据兑现了期待？",
+}
+
+
+def mode_of(t):
+    # Jobs from v1 always had a decision and no mode.
+    default = "demo" if "decision" in t and "desired_recall" not in t else "launch"
+    mode = t.get("mode", default)
+    require(isinstance(mode, str) and mode in MODES, "未知 mode，请检查选题模式")
+    return mode
+
+
 def signature(t):
-    return tuple(normalize(field(t, x)) for x in ("audience", "decision", "evidence"))
+    key = "desired_recall" if mode_of(t) in LAUNCH else "decision"
+    return tuple(normalize(field(t, x)) for x in ("audience", key, "evidence"))
+
+
+def launch_brief(topic, version, soundtrack):
+    """Shared instructions for a custom production and its review."""
+    brief = {k: field(topic, k) for k in (
+        "desired_recall", "visual_change", "art_direction", "sound_plan")}
+    brief["creative_mode"] = topic.get("creative_mode", "hybrid")
+    require(brief["creative_mode"] in ("hybrid", "motion", "product"), "未知 creative_mode")
+    for k in ("must_keep", "must_not_imply", "omit"):
+        values = topic.get(k, [])
+        require(isinstance(values, list) and all(isinstance(v, str) and v.strip() for v in values),
+                f"{k} 应为非空文本组成的数组")
+        brief[k] = values
+    audible = soundtrack != "silent"
+    for k, default in (("voiceover", False), ("music", audible),
+                       ("sound_design", audible), ("subtitles", False)):
+        brief[k] = version.get(k, topic.get(k, default))
+        require(type(brief[k]) is bool, f"{k} 必须为布尔值")
+    require(audible == any(brief[k] for k in ("voiceover", "music", "sound_design")),
+            "soundtrack 与旁白、音乐或音效设置冲突")
+    if not audible:
+        brief["sound_plan"] = "全程静音，按画面动作与停顿组织节奏。"
+    return brief
+
+
+def optional_copy(value):
+    require(value is None or isinstance(value, str), "短句必须为字符串或 null")
+    return (value or "").strip()
+
+
+def assess_launch(rows, frames, warnings):
+    proofs = [r for r in rows if r["role"] in ("proof", "result")]
+    require(proofs, "发布片缺少真实产品依据，请使用 proof 或 result")
+    if proofs[0]["start"] >= 8 * FPS:
+        warnings.append("前 8 秒未见产品依据，请复核首段承诺")
+    if sum(r["end"] - r["start"] for r in rows if r["caption"]) > frames / 2:
+        warnings.append("逐句字幕超过半片，检查静音时能否看见主角")
+    if sum(r["end"] - r["start"] for r in rows if r["copy"]) > frames / 2:
+        warnings.append("外加短句超过半片，删减与画面重复的文字")
+    if len(rows) >= 4 and len({r["end"] - r["start"] for r in rows}) == 1:
+        warnings.append("所有镜头等长，检查是否缺少节奏变化和留白")
+    if all(Path(r["file"]).suffix.lower() in STILLS for r in rows):
+        warnings.append("全部素材为静态图片，基础拼接不能呈现动态设计")
 
 
 def stamp(frame, ass=False):
@@ -61,19 +124,30 @@ def prepare(doc, topic, version):
     """Resolve one version without touching any file."""
     tid, vid = ident(topic), ident(version)
     signature(topic)
-    for k in ("goal", "object", "title", "next_step"):
+    mode = mode_of(topic)
+    launch = mode in LAUNCH
+    required = ("goal", "object", "title")
+    if not launch:
+        required += ("next_step",)
+    for k in required:
         field(topic, k)
     field(version, "platform")
     ratio = field(version, "ratio")
     require(ratio in SIZES, "不支持的画幅")
     audio = field(version, "soundtrack")
+    brief = launch_brief(topic, version, audio) if launch else {}
     hooks = topic.get("hooks")
     require(isinstance(hooks, list) and 1 <= len(hooks) <= 5, "需要 1–5 个候选开头")
     choices = set()
     for hook in hooks:
-        choices.add(normalize(field(hook, "visual") + field(hook, "line")))
-    require(len(choices) == len(hooks), "候选开头重复")
-    if topic.get("marketing", True):
+        visual = field(hook, "visual")
+        if launch:
+            optional_copy(hook.get("line"))
+            choices.add(normalize(visual))
+        else:
+            choices.add(normalize(visual + field(hook, "line")))
+    require(len(choices) == len(hooks), "候选开头重复，请用版本区分文案")
+    if not launch and topic.get("marketing", mode != "tutorial"):
         require(len(hooks) >= 3, "营销片至少需要 3 个候选开头")
     idx = version.get("hook")
     require(type(idx) is int and 1 <= idx <= len(hooks), "hook 必须是从 1 开始的候选序号")
@@ -85,13 +159,15 @@ def prepare(doc, topic, version):
     target = version.get("seconds", topic.get("seconds"))
     require(number(target) and target > 0, "seconds 必须为正数")
     cursor, rows, warnings, blockers = 0, [], [], []
+    if launch and len(choices) < 3 and topic.get("marketing", True):
+        warnings.append("视觉开头不足三种，确认创意已选定或素材有限")
     if doc.get("demo_only") is not False:
         blockers.append("示例或未声明正式项目")
     if topic.get("verified") is not True:
         blockers.append("选题证据待核实")
     for i, (shot, crop) in enumerate(zip(shots, framing), 1):
         role = field(shot, "role")
-        require(role in ROLES, f"镜头 {i} 角色错误")
+        require(role in (LAUNCH_ROLES if launch else ROLES), f"镜头 {i} 角色错误")
         key = field(shot, "asset")
         asset = doc["assets"].get(key)
         require(isinstance(asset, dict), f"镜头 {i} 未登记素材 {key}")
@@ -101,7 +177,7 @@ def prepare(doc, topic, version):
             blockers.append(f"素材 {key} 权限或隐私待核实")
         kind = field(asset, "kind")
         require(kind in ("capture", "photo", "screen", "illustration", "scene"), "素材类型错误")
-        if role in ("action", "result") and kind not in ("capture", "photo", "screen"):
+        if role in ("action", "result", "proof") and kind not in ("capture", "photo", "screen"):
             blockers.append(f"镜头 {i} 示意或情境素材不可证明功能")
         if role == "action" and kind != "capture":
             blockers.append(f"镜头 {i} 动作需要真实录屏或实拍")
@@ -117,8 +193,18 @@ def prepare(doc, topic, version):
         voice = shot.get("voice", "")
         require(isinstance(text, str) and isinstance(voice, str), "字幕与旁白必须是字符串")
         visual = field(shot, "visual")
+        copy = optional_copy(shot.get("copy")) if launch else ""
+        cue = optional_copy(shot.get("cue")) if launch and audio != "silent" else ""
+        if launch:
+            require(not voice.strip() or brief["voiceover"], f"镜头 {i} 已关闭旁白，移除 voice 或显式开启")
+            require(not text.strip() or brief["subtitles"], f"镜头 {i} 已关闭字幕，移除 caption 或显式开启")
+            text, voice = text.strip(), voice.strip()
         if i == 1:
-            text, visual = field(hook, "line"), field(hook, "visual")
+            visual = field(hook, "visual")
+            if launch:
+                copy = optional_copy(version.get("opening_copy", hook.get("line", copy)))
+            else:
+                text = field(hook, "line")
             require(hook.get("asset", key) == key, "开头与首镜素材不符，请调整该版本 shots")
         require(not re.search(r"[{}\\\r\x00<>]", text), "字幕不能含样式控制字符")
         if text:
@@ -126,28 +212,35 @@ def prepare(doc, topic, version):
                 warnings.append(f"镜头 {i} 检查实际字幕宽度")
             if len(re.sub(r"\s", "", text)) * FPS / frames > 7:
                 warnings.append(f"镜头 {i} 字幕阅读较快")
-        if role == "result" and frames < 1.5 * FPS:
+        if role in ("result", "proof") and frames < 1.5 * FPS:
             warnings.append(f"镜头 {i} 结果停留不足 1.5 秒")
         if voice and audio == "silent":
             warnings.append(f"镜头 {i} 已写旁白但版本为静音")
         rows.append(dict(n=i, role=role, asset=key, file=field(asset, "file"), source=start,
                          start=cursor, end=cursor+frames, visual=visual, caption=text,
-                         voice=voice, direction=field(shot, "direction"), crop=crop))
+                         voice=voice, copy=copy, cue=cue, direction=field(shot, "direction"), crop=crop))
         cursor += frames
     require(abs(cursor-round(target*FPS)) <= 1, f"总长 {cursor/FPS:.2f} 秒与目标 {target} 不符")
-    require(any(r["role"] == "result" for r in rows), "缺少结果镜头")
-    first = next((r["start"]/FPS for r in rows if r["role"] in ("action", "result")), target)
-    if first >= 5:
-        warnings.append(f"首次操作或结果出现在第 {first:g} 秒，复核开头")
-    if next(r["start"] for r in rows if r["role"] == "result") >= 8 * FPS:
-        warnings.append("第 8 秒仍未进入结果镜头，请检查是否已展示中间证据")
+    if launch:
+        brief["selected_hook"] = idx
+        brief["opening_copy"] = rows[0]["copy"]
+        assess_launch(rows, cursor, warnings)
+        if any(r["copy"] for r in rows):
+            warnings.append("广告短句仅写入导演方案，基础剪辑器不排版短句")
+    else:
+        require(any(r["role"] == "result" for r in rows), "缺少结果镜头")
+        first = next((r["start"]/FPS for r in rows if r["role"] in ("action", "result")), target)
+        if first >= 5:
+            warnings.append(f"首次操作或结果出现在第 {first:g} 秒，复核开头")
+        if next(r["start"] for r in rows if r["role"] == "result") >= 8 * FPS:
+            warnings.append("第 8 秒仍未进入结果镜头，请检查是否已展示中间证据")
     checks = {}
     for point in (1, 3, 5, 8):
         if point > cursor/FPS + 0.001:
             continue
         r = next(row for row in rows if row["end"] >= point*FPS)
         checks[str(point)] = {"shot": r["n"], "visual": r["visual"], "caption": r["caption"]}
-    return dict(topic=tid, id=vid, ratio=ratio, platform=version["platform"],
+    return dict(topic=tid, id=vid, mode=mode, brief=brief, ratio=ratio, platform=version["platform"],
                 audio=audio, frames=cursor, rows=rows, checkpoints=checks,
                 warnings=warnings, blockers=list(dict.fromkeys(blockers)))
 
@@ -163,20 +256,48 @@ def export(p, t, folder):
     for r in rows:
         if r["caption"]:
             srt.append(f'{len(srt)+1}\n{stamp(r["start"])} --> {stamp(r["end"])}\n{r["caption"]}\n')
-    (folder/"captions.srt").write_text("\n".join(srt), encoding="utf-8")
+    if srt or p["mode"] not in LAUNCH:
+        (folder/"captions.srt").write_text("\n".join(srt), encoding="utf-8")
+    spec = dict(p, fps=FPS, audience=t["audience"], evidence=t["evidence"],
+                goal=t["goal"], title=t["title"], object=t["object"])
+    if p["mode"] not in LAUNCH:
+        spec.update(decision=t["decision"], next_step=t["next_step"])
+    (folder/"direction.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     with (folder/"shots.csv").open("w", encoding="utf-8-sig", newline="") as f:
         out = csv.writer(f)
-        out.writerow(["镜头", "起秒", "止秒", "角色", "素材", "源起秒", "取景", "画面", "导演备注", "旁白", "字幕"])
+        out.writerow(["镜头", "起秒", "止秒", "角色", "素材", "源起秒", "取景", "画面", "导演备注", "旁白", "字幕", "广告短句", "声音事件"])
         for r in rows:
             out.writerow(map(csvcell, [r["n"], round(r["start"]/FPS, 3), round(r["end"]/FPS, 3), r["role"],
-                                     r["file"], r["source"], r["crop"], r["visual"], r["direction"], r["voice"], r["caption"]]))
-    lines = [f'# {t["title"]}', f'{p["platform"]} · {p["ratio"]} · {p["frames"]/FPS:g} 秒',
-             f'目标：{t["goal"]}。受众：{t["audience"]}。决定：{t["decision"]}',
-             f'对象：{t["object"]}。结果依据：{t["evidence"]}', f'下一步：{t["next_step"]}',
-             "## 黄金几秒待核对画面（按检查点前一帧）"]
+                                     r["file"], r["source"], r["crop"], r["visual"], r["direction"], r["voice"], r["caption"], r["copy"], r["cue"]]))
+    lines = [f'# {t["title"]}', f'{p["mode"]} · {p["platform"]} · {p["ratio"]} · {p["frames"]/FPS:g} 秒',
+             f'目标 · {t["goal"]}　受众 · {t["audience"]}', f'对象 · {t["object"]}　依据 · {t["evidence"]}']
+    if p["mode"] in LAUNCH:
+        b = p["brief"]
+        lines.extend(["## 客户初见", f'希望客户记住 · {b["desired_recall"]}',
+                      f'核心变化 · {b["visual_change"]}', f'美术 · {b["creative_mode"]} · {b["art_direction"]}',
+                      f'声音 · {b["sound_plan"]} · {p["audio"]}'])
+        labels = {"voiceover": "旁白", "music": "音乐", "sound_design": "音效", "subtitles": "字幕"}
+        lines.append("　".join(label + ("开启" if b[k] else "关闭") for k, label in labels.items()))
+        for key, label in (("must_keep", "保留"), ("must_not_imply", "禁止暗示"), ("omit", "舍弃")):
+            if b[key]:
+                lines.append(label + " · " + "、".join(b[key]))
+        lines.extend(["## 商业审片", "- [ ] 静音时看见了哪个独特的产品变化？",
+                      "- [ ] 移除宣传语后还能复述购买理由吗？",
+                      "- [ ] 有没有让人误解为产品原生功能的后期效果？",
+                      "- [ ] 看完还想亲自尝试哪一件事？"])
+    else:
+        lines.extend([f'决定 · {t["decision"]}', f'下一步 · {t["next_step"]}'])
+    lines.append("## 黄金几秒待核对画面（按检查点前一帧）")
     for point, r in p["checkpoints"].items():
-        lines.append(f'- {point} 秒 · 镜头 {r["shot"]} · {r["visual"]} · {r["caption"]}')
-    lines.extend(["## 逐镜复核"] + [f'- {r["n"]} · {r["start"]/FPS:g}–{r["end"]/FPS:g} 秒 · {r["visual"]} · {r["direction"]}' for r in rows])
+        question = LAUNCH_CHECKS[int(point)] if p["mode"] in LAUNCH else ""
+        lines.append(f'- {point} 秒 · 镜头 {r["shot"]} · {r["visual"]} {r["caption"]} {question}'.rstrip())
+    lines.append("## 逐镜复核")
+    for r in rows:
+        note = f'- {r["n"]} · {r["start"]/FPS:g}–{r["end"]/FPS:g} 秒 · {r["visual"]} · {r["direction"]}'
+        for k, name in (("copy", "短句"), ("cue", "声音"), ("voice", "旁白"), ("caption", "字幕")):
+            if r[k]:
+                note += f" · {name}「{r[k]}」"
+        lines.append(note)
     lines.extend(["## 注意事项"] + ["- "+s for s in p["blockers"]+p["warnings"]])
     lines.append("未完成内容审核。请对照原始素材复核事实、来源、可读性、隐私与声音。")
     (folder/"review.md").write_text("\n\n".join(lines)+"\n", encoding="utf-8")
@@ -268,7 +389,8 @@ def command(p):
     n = len(p["rows"])
     if "mix" in p:
         cmd += ["-protocol_whitelist","file","-i",str(p["mix"])]
-    graph.append("".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0,ass=captions.ass[out]")
+    burn = ",ass=captions.ass" if any(r["caption"] for r in p["rows"]) else ""
+    graph.append("".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0{burn}[out]")
     cmd += ["-filter_complex", ";".join(graph), "-map", "[out]"]
     if "mix" in p:
         cmd += ["-map",f"{n}:a:0","-c:a","aac","-b:a","192k"]
@@ -281,7 +403,8 @@ def command(p):
 def render(p, folder):
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path = Path(tmp)
-        (path/"captions.ass").write_text(subtitles(p), encoding="utf-8")
+        if any(r["caption"] for r in p["rows"]):
+            (path/"captions.ass").write_text(subtitles(p), encoding="utf-8")
         subprocess.run(command(p), cwd=path, check=True, stderr=subprocess.PIPE)
         video = path/"preview.mp4"
         info = probe(video)
@@ -298,13 +421,14 @@ def run(doc, root, out, action):
     require(isinstance(topics,list) and topics, "需要非空 topics 数组")
     out.mkdir(parents=True, exist_ok=False)
     log, ids, keys, seen, cache = [], set(), set(), {}, {}
+    concepts = {}
     for index,t in enumerate(topics,1):
         try:
             tid = ident(t)
             require(tid.casefold() not in ids, "选题 ID 重复")
             ids.add(tid.casefold())
             sig = signature(t)
-            require(sig not in seen, f"与 {seen.get(sig)} 的角色、决定、证据重复，请合并为版本")
+            require(sig not in seen, f"与 {seen.get(sig)} 的受众、目标记忆或决定、证据重复，请合并为版本")
             vv = t.get("versions")
             require(isinstance(vv,list) and vv, "需要版本列表 versions")
             seen[sig] = tid
@@ -320,10 +444,17 @@ def run(doc, root, out, action):
                 require(vid.casefold() not in keys, "版本 ID 全批次须唯一")
                 keys.add(vid.casefold())
                 p = prepare(doc,t,v)
+                if p["mode"] in LAUNCH:
+                    first, last = p["rows"][0], p["rows"][-1]
+                    concept = tuple(normalize(x) for x in
+                                    (first["visual"], p["brief"]["visual_change"], last["visual"]))
+                    previous = concepts.setdefault(concept, tid)
+                    if previous != tid:
+                        p["warnings"].append(f"首镜、核心变化与收尾和 {previous} 相同，复核批次创意")
                 folder = out/vid
                 folder.mkdir()
                 export(p,t,folder)
-                record.update(warnings=p["warnings"],blockers=p["blockers"],seconds=p["frames"]/FPS)
+                record.update(mode=p["mode"], warnings=p["warnings"],blockers=p["blockers"],seconds=p["frames"]/FPS)
                 if action == "plan":
                     record["status"] = "draft" if p["blockers"] else "planned"
                 elif p["blockers"]:

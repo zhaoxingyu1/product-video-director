@@ -1,42 +1,44 @@
-# 产品视频导演 · Product Video Director
+# 产品视频导演 · Product Video Director 2.0
 
-用真实操作讲清产品解决了什么问题。适合中文 SaaS、ERP、CRM、AI 工具、业务流程和实体产品演示。
+第一次向客户介绍产品，先找出一个值得买家记住的变化，让产品自己完成展示。默认使用有授权的音乐、动作音和极简文字，允许纯视觉开场。旁白和逐句字幕默认关闭。适用于企业软件、AI 工具、实体产品与多渠道批量生产。
 
-**[快速开始](#快速开始) · [安装到 Codex](#安装到-codex) · [批量制作](#批量制作) · [常见问题](#常见问题) · [维护指南](#维护指南)**
+**[快速开始](#快速开始) · [安装到 Codex](#安装到-codex) · [初见导演手册](references/launch.md) · [批量制作](#批量制作) · [维护指南](#维护指南)**
 
-| 想完成的事 | 从哪里开始 | 能拿到什么 |
+| 你对导演说 | 模式 | 优先呈现 |
 |---|---|---|
-| 只有产品介绍，先找选题 | [需求模板](assets/brief.md) 与 [导演入口](SKILL.md) | 目标客户、开头备选、分镜和待补证据 |
-| 已有截图或录屏，想先审方案 | [示例任务](assets/example.json) 与 `plan` | 逐镜清单、SRT 字幕、开头检查表 |
-| 已有可用素材，想批量剪辑 | [制作指南](references/production.md) 与 `check`、`render` | 按版本输出的 MP4 粗剪和状态清单 |
-| 想调整风格、排查失败或升级 | [维护指南](#维护指南) | 规则所在文件、验证步骤、更新方法 |
+| 给新客户介绍一下这个系统 | launch 默认 | 有记忆点的产品变化与可信依据 |
+| 只展示这次更新最吸引人的功能 | spotlight | 一次亮相与兑现 |
+| 演示这一笔订单如何处理 | demo | 同一个对象的操作与结果 |
+| 展示销售到仓库如何协作 | solution | 跨岗位的交接和判断 |
+| 一步步教会新同事 | tutorial | 条件、步骤、复现和自查 |
 
-> **能力范围**　Skill 指导 AI 理解产品、构思开头、安排镜头和复核。随附 Python 工具负责读取已编排的 JSON、导出方案、预检本地媒体和基础剪辑。自动录屏、生成配音、高级动画与 AI 场景需要运行环境提供相应工具。本仓库不含客户素材、账号凭据或付费服务。
+Skill 指导 AI 选卖点、设计画面和声音、组织制作与审片。Python 工具能导出导演方案、预检素材和生成基础粗剪。复杂动效、音乐、配音和精剪要在具体项目里制作。仓库没有账号、客户录屏、付费服务或预装渲染引擎。
 
 ## 快速开始
 
-用 Python 3.9+ 和 Git 即可试跑。以下命令在 macOS / Linux 终端执行。Windows 可把 `python3` 换成 `py -3`。若已下载并解压，直接在含 `SKILL.md` 的目录执行最后两行。
+Python 3.9+ 即可离线试跑测试和计划。在 macOS 或 Linux 执行以下命令。Windows 可将 python3 替换为 py -3。已解压用户进入含 SKILL.md 的目录，从测试命令开始。
 
 ```sh
 git clone https://github.com/zhaoxingyu1/product-video-director.git
 cd product-video-director
 python3 -B scripts/test_director.py
-python3 -B scripts/director.py plan assets/example.json --out ./example-plan
+python3 -B scripts/director.py plan assets/launch.json --out ./example-plan
+python3 -B scripts/director.py plan assets/example.json --out ./example-plan-demo
 ```
 
-示例用一笔虚构库存订单演示 **1 个选题 × 2 个画幅 = 2 个版本**。没有附带录屏，运行时不联网、不生成视频。预期结果为 11 项测试通过，两个版本均显示 `draft`。先打开 `review.md` 检查开头和证据，再看逐镜清单。
+[初见示例](assets/launch.json) 为一款虚构排班产品设计 16 秒双版本计划。[业务演示示例](assets/example.json) 延续 v1 的库存订单。两份任务各输出两个 draft，没有附带媒体，不联网、不生成视频。下次运行请更换输出目录。
 
 ```text
 example-plan/
-├── manifest.json           全批次状态、提醒和阻断原因
-├── stock-mobile/           9:16 视频号版
-│   ├── review.md           黄金几秒与逐镜审核
-│   ├── shots.csv           时间、取景、动作、字幕、旁白
-│   └── captions.srt        字幕时间轴
-└── stock-web/              16:9 官网版，同样三份文件
+├── manifest.json              批次状态、模式、提醒、阻断原因
+├── launch-meeting/            16:9 售前会，音乐与音效，无旁白
+│   ├── review.md              黄金几秒、取舍、误解风险与商业审片
+│   ├── direction.json         自定义制作所需的导演决定与帧时间线
+│   └── shots.csv              逐镜取景、声音事件、短句与字幕
+└── launch-mobile/             9:16 无声版，单独取景
 ```
 
-每次运行都使用新输出目录。再次试跑可将 `--out` 改为 `./example-plan-02`。
+先读 review.md。确认想留下的印象与核心动作相配，再核对证据。初见示例不输出空字幕文件。业务演示示例另有 captions.srt。广告短句由创意制作工程排版，基础剪辑器只烧录明确的字幕。
 
 ## 安装到 Codex
 
@@ -54,30 +56,27 @@ git clone https://github.com/zhaoxingyu1/product-video-director.git ~/.agents/sk
 
 已有同名目录时请先检查本地改动。新建会话后在技能列表中查找“产品视频导演”，或直接输入 `$product-video-director`。手动解压时确保入口为 `product-video-director/SKILL.md`，不要多套一层目录。
 
-### 三种调用方式
+### 调用示例
 
-**只做选题**
+**客户初见**
 
-> $product-video-director 根据产品说明，分别从销售、仓管和管理者的视角选题。每个选题给 3 个黄金开头、一个可验证结果和需要补拍的画面。只交方案。
+> $product-video-director 根据这个系统的产品资料，给第一次见面的客户做一条 40 秒发布片，用于会议投屏。只留下一个值得记住的产品变化，先给我创意和分镜。
 
-**先看分镜**
+**单点亮相**
 
-> $product-video-director 用这段脱敏录屏设计一条 30 秒视频号演示。先给我首帧、关键操作、结果三处画面建议和逐镜分镜，等我确认再制作。
+> $product-video-director 用这次上线的新功能做一条手机短片。开头不要加字，音乐和动作配合，保留实际结果。
 
-**批量出片**
+**批量生产**
 
-> $product-video-director 用已获授权的录屏和品牌素材选择 5 个独立场景。每个做 9:16 视频号版和 16:9 官网版，共 10 个版本。按实际证据制作，导出字幕和审核表。缺素材的版本单列，不发布。
+> $product-video-director 按授权素材为三个产品分别选取独立创意，每个做会议版和手机无声版。缺证据的单列，不发布。
 
-### 开头怎么审
+**操作教学**
 
-| 时间点 | 静音播放时要看懂什么 | 假设的库存演示 |
-|---|---|---|
-| 1 秒 | 眼前是什么业务对象 | 同一笔订单，要发 20 件 |
-| 3 秒 | 为什么值得继续看 | 可用只有 10 件 |
-| 5 秒 | 去哪里查原因 | 打开该商品的占用明细 |
-| 8 秒 | 产品能提供什么依据 | 账面 100 件，其中 90 件已锁定 |
+> $product-video-director 根据录屏一步步教新同事查库存。保留完整操作、中文讲解和字幕。
 
-这些是创作检查点。教程和长流程可以先给真实中间结果。最终用同一商品、订单或文件核对变化。完整方法见 [选题与黄金开头](references/story.md)。
+### 审核初见片
+
+首帧和第 1 秒找视觉中心，第 3 秒判断观众期待什么，第 5 秒检查产品辨识度，第 8 秒找真实依据。时点是创意检查提示。遮住宣传字，静音观看，判断能否复述最打动人的产品变化。操作类另见 [业务演示与教学](references/story.md)。
 
 ## 批量制作
 
@@ -92,8 +91,8 @@ video-project/
     └── mix.wav             需要声音时提供已对齐的完整混音
 ```
 
-1. 参考 [示例 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
-2. 不同客户决策用不同选题。画幅、渠道、语言或开头变化放在该选题的 `versions`。版本 ID 全批次唯一。营销片准备 3–5 个开头，`hook` 从 1 起算。
+1. 参考 [发布片 JSON](assets/launch.json) 或 [操作演示 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
+2. 不同购买理由或业务决策用不同选题。画幅、渠道、语言或开头变化放在该选题的 `versions`。版本 ID 全批次唯一。发布片优先构思三个不同视觉开头，已定创意可只留一个，`hook` 从 1 起算。
 3. 核对素材授权与脱敏、产品证据和实际动作。仅在真实项目中按核实结果填写 `demo_only`、`cleared` 和 `verified`。示例坐标基于假设的 1920×1080 素材，不能直接套用。
 4. 先导出计划、再预检、最后按交付范围渲染。逐个查看输出目录中的 `manifest.json`。每次命令都需指定新目录。
 
@@ -107,14 +106,25 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 |---|---|---|
 | `plan` | Python 标准库 | `planned` 方案就绪，`draft` 有待核实项 |
 | `check` | 另需 ffprobe | `checked` 通过素材技术预检 |
-| `render` | 另需 FFmpeg，支持 libx264、ass 和需要时的 AAC 编码，安装可用中文字体 | `needs_review` 已生成 `preview.mp4`，仍需审片 |
+| `render` | 另需 FFmpeg，支持 libx264，有字幕时需要 ass 与中文字体，有声音时需要 AAC | `needs_review` 已生成 `preview.mp4`，仍需审片 |
 
 **声音提醒**　基础剪辑器只使用 `soundtrack` 指定的外部完整混音，或按 `silent` 输出静音。不会保留每段视频的原声。要保留解说或现场声，请先按最终时间线混音。每条粗剪按 30 fps 输出，直切、定点裁切或等比留边、烧录字幕。详细字段和格式见 [制作与命令](references/production.md)。
+
+### 从 1.0 升级
+
+沿用原 Skill 名和目录。旧任务含 decision、没有 desired_recall 且没有 mode 时按 demo 读取。新项目建议显式填写选题的 mode。
+
+1. 复制 [新示例](assets/launch.json)，按 [需求卡](assets/brief.md) 写入希望客户记住的内容、真实变化、美术和声音设计。
+2. 改写开头与关键镜头，保留真实证据、权限和素材限制。将 v1 中首句字幕按意图拆为广告短句、字幕或纯内部说明。
+3. 为各版本分别指定声音和取景。先执行 plan 再核对 direction.json。CSV 在原表末尾新增广告短句、声音事件两列。外部程序请按列名读取。
+4. 旧版 Git 安装见下方更新方法。ZIP 安装先保留个人定制，再将完整新版目录放入相同位置，避免仅替换 SKILL.md。
 
 ## 常见问题
 
 | 现象 | 处理方式 |
 |---|---|
+| 为什么开场没有字 | 初见片允许零文字。内部 visual 不上屏。广告短句 copy 交给制作工程，逐句字幕需显式开启 subtitles 并填 caption |
+| 如何只要音乐和音效 | 保持 voiceover 与 subtitles 关闭，soundtrack 填完整音乐音效混音文件，音轨内容另行听检 |
 | Skill 没出现 | 检查目录层级、`SKILL.md` 文件名、安装范围和会话是否已刷新 |
 | 示例始终是 `draft` | 示例仅供学习。正式项目需要真实素材、公开权限和已核实的证据 |
 | 出现 `blocked` 或 `error` | 查看清单中的 `blockers` 或 `message`。程序会继续处理其他有效版本，结束时返回非零状态。修复后只重跑受影响条目 |
@@ -128,6 +138,7 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 | 修改目标 | 建议先读 |
 |---|---|
 | 触发条件、默认交付方式、总流程 | [SKILL.md](SKILL.md) · [展示配置](agents/openai.yaml) |
+| 发布片的创意、留白与商业审片 | [初见手册](references/launch.md) · [初见示例](assets/launch.json) |
 | 业务取证、授权和隐私 | [evidence.md](references/evidence.md) |
 | 选题、黄金开头、平台叙事 | [story.md](references/story.md) |
 | 运镜、动效、中文排版、声音与转场 | [craft.md](references/craft.md) |
@@ -152,5 +163,7 @@ python3 -B scripts/test_director.py
 - [ ] 记录重要变化、兼容性影响和迁移方法。
 
 ## 版本记录
+
+**v2.0**　初次展示默认发布片。加入艺术指导、黄金几秒检查、音乐与音效规划、纯视觉开场、误解检查、按画面去重、导演方案导出和新旧两套示例。原有功能演示任务继续兼容。
 
 **v1.0**　首版提供中文导演工作流、黄金开头、证据核对、多画幅批次、字幕和审核表导出、本地素材预检、FFmpeg 基础剪辑及离线测试。

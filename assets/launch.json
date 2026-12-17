@@ -1,0 +1,44 @@
+{
+  "demo_only": true,
+  "assets": {
+    "dial": {"kind":"illustration","file":"media/dial.mov","description":"虚构的创意动效，双层时间刻度。仅示意","cleared":false},
+    "trial": {"kind":"capture","file":"media/trial.mp4","description":"待采集授权测试系统的同一份考勤草稿，包含对照输入与完整结果","cleared":false},
+    "wordmark": {"kind":"illustration","file":"media/wordmark.mov","description":"虚构品牌的授权字标动画，待制作","cleared":false}
+  },
+  "topics": [{
+    "id":"preview-shift",
+    "mode":"launch",
+    "title":"虚构排班产品 · 明日预演",
+    "goal":"售前会开场，引起客户拿自己的班次试算的兴趣",
+    "audience":"准备调整班次的 HR 负责人",
+    "object":"同一员工同一天的弹性班次草稿",
+    "desired_recall":"规则还没生效，我就能先看到它对员工的影响。",
+    "visual_change":"同一员工的离岗时刻向前或向后移动，草稿中的工时和判定随之改变。",
+    "evidence":"待核实。trial 0–3 秒与 6–10 秒分别保留同一试算条件下的原始判定。不得按此虚构示例对外承诺。",
+    "verified":false,
+    "creative_mode":"hybrid",
+    "art_direction":"取真实产品的时间刻度与字形为线索。近景两道刻度错开再对齐，切回平视的草稿。广角留出静止空间。",
+    "sound_plan":"两次轻触形成节奏，结果出现前短暂停拍，结尾由同一音色收住。无声版沿用停顿。",
+    "must_keep":["草稿试算标识","同一日期与班次","结果单位"],
+    "must_not_imply":["修改正式打卡","自动优化排班"],
+    "omit":["设置地点","逐项勾选人员","菜单导览"],
+    "seconds":16,
+    "marketing":true,
+    "hooks":[
+      {"asset":"dial","visual":"同一刻度分出两道影子，走向两个离岗时刻","line":null},
+      {"asset":"trial","visual":"一条已算出的工时判定，随视野拉开露出草稿标识"},
+      {"asset":"trial","visual":"画面只跟着偏移的下班基准，最终与离岗时刻对齐","line":"如果，先走到明天"}
+    ],
+    "shots":[
+      {"role":"reveal","asset":"dial","duration":2,"visual":"采用选定首镜","direction":"从刻线近景开始，留出分岔空间。避免做成可点击控件","cue":"两声轻触，一左一右"},
+      {"role":"proof","asset":"trial","duration":3,"visual":"在真实试算界面看见第一种离岗时刻和工时","direction":"沿刻线对位切入真实时间字段，保留草稿字样","cue":"节奏进入，降低亮度感强的高频"},
+      {"role":"action","asset":"trial","in":3,"duration":3,"visual":"同一草稿只改离岗时间，再次试算","direction":"保留实际触发，省去无关设置。不要把按钮剪成自动运行","cue":"触发时收掉节拍"},
+      {"role":"proof","asset":"trial","in":6,"duration":4,"visual":"新判定落稳，镜头拉开露出完整草稿","direction":"核对时间、判定和来源，结果停稳后再离开","cue":"低音落地，留出一拍"},
+      {"role":"brand","asset":"wordmark","duration":4,"visual":"两道刻线合成品牌字标下的一条线","direction":"干净收尾，必要时使用独立设计的短句","copy":"生效前，先看结果。","cue":"用开头的两声合成一个和音"}
+    ],
+    "versions":[
+      {"id":"launch-meeting","platform":"售前会投屏","ratio":"16:9","hook":1,"soundtrack":"media/music-and-fx.wav","framing":["fit","fit","fit","fit","fit"]},
+      {"id":"launch-mobile","platform":"手机无声预览","ratio":"9:16","hook":1,"soundtrack":"silent","framing":[[656,0,608,1080],[608,0,608,1080],[640,0,608,1080],[608,0,608,1080],[656,0,608,1080]]}
+    ]
+  }]
+}
