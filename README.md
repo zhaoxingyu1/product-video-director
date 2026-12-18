@@ -1,4 +1,4 @@
-# 产品视频导演 · Product Video Director 3.0
+# 产品视频导演 · Product Video Director 3.5
 
 只给产品链接或素材，就可以由导演挑选购买理由、决定片长、设计音乐落点和完成二次精剪。陌生客户先看懂产品用途，再看清变化和证据。默认使用有授权的音乐、动作音和极简文字，允许纯视觉开场。旁白和逐句字幕默认关闭。适用于企业软件、AI 工具、实体产品与多渠道批量生产。
 
@@ -14,11 +14,20 @@
 
 Skill 指导 AI 选卖点、设计画面和声音、组织制作与审片。Python 工具能导出导演方案、预检素材和生成基础粗剪。复杂动效、音乐、配音和精剪要在具体项目里制作。仓库没有账号、客户录屏、付费服务或预装渲染引擎。
 
-## 3.0 怎样决定片长
+## 3.5 如何选卖点
+
+先确定谁在看、什么会让他想试，再选一个产品本身能证明的瞬间。创作工具可以直接展示成品如何修改，实物可以靠一个连续动作说清用途，复杂系统可以让人看懂一个决定。保留黄金几秒、音乐与精剪，按每个产品重新决定表达方式。
+
+- [卖点选择与验证](references/value.md) 介绍选题、取舍、真实性边界和可选的指标检查。
+- [跨品类批次](assets/launch-value.json) 包含两个无数字卖点和一个有数字的比较。三条都是虚构的单点草案，展示字段用法。无需套用它们的片长或节奏。
+- [逐项检查观看时间](references/pace.md#逐项检查观看时间) 按动作、阅读、理解等任务核算最长连续窗口，提示缺少的帧数。
+- 保持旧项目兼容。已有任务可直接运行，逐条添加选题或版本级 `value` 和 `pace.reading`。数字比较为 `value.comparison` 子项，其他类型无需填写。
+
+## 怎样决定片长
 
 客户初见默认由导演定长。先判断观众会不会把软件误认成服务，再安排真实画面、音乐和视觉高潮。交付前在草稿上做一次删减试验，复查小屏、静音和有声版。明确指定片长、约数或上限时保留约束。具体标准见[定长、卡点与精剪](references/pace.md)。
 
-| 经常遇到的问题 | 3.0 的处理 |
+| 经常遇到的问题 | 导演的处理 |
 |---|---|
 | 一分钟太慢 | 每镜写出新增信息，留下最短且完整的因果链。批次逐条计算 |
 | 画面漂亮，看不出卖什么 | 前 3 秒检查品类，前 5 秒检查价值，前 8 秒检查对应证据能否稳定读完 |
@@ -36,15 +45,18 @@ Python 3.9+ 即可离线试跑测试和计划。在 macOS 或 Linux 执行以下
 git clone https://github.com/zhaoxingyu1/product-video-director.git
 cd product-video-director
 python3 -B -m unittest discover -s scripts
+python3 -B scripts/director.py plan assets/launch-value.json --out ./example-plan-value
 python3 -B scripts/director.py plan assets/launch-auto.json --out ./example-plan-auto
 python3 -B scripts/pace.py assets/observed.json
 python3 -B scripts/director.py plan assets/launch.json --out ./example-plan
 python3 -B scripts/director.py plan assets/example.json --out ./example-plan-demo
 ```
 
-[自主定长示例](assets/launch-auto.json) 输出一个虚构装箱片草案。打开 `example-plan-auto/pack-meeting/review.md` 可看到初排 30 秒、精剪 26 秒、预计第 6 秒满足证据阅读窗口，以及声画落点。这里的 26 秒只适用于该例。[观测样例](assets/observed.json) 刻意设有 8 帧偏差，用于验证提醒。
+先打开 `example-plan-value/type-phone/review.md` 看购买理由与观看时间，再看 `review-room/review.md` 的指标与单位复核。
 
-[固定片长初见示例](assets/launch.json) 为一款虚构排班产品设计 16 秒双版本计划。[业务演示示例](assets/example.json) 延续 v1 的库存订单。这两份固定时长任务各输出两个 draft。三个示例均不含媒体，计划命令不联网、不生成视频。下次运行请更换输出目录。
+[自主定长示例](assets/launch-auto.json) 演示自动精简。打开 `example-plan-auto/pack-meeting/review.md` 可看到初排 30 秒、精剪 26 秒、预计第 6 秒满足证据阅读窗口，以及声画落点。这里的 26 秒只适用于该例。[观测样例](assets/observed.json) 刻意设有 8 帧偏差，用于验证提醒。
+
+[固定片长初见示例](assets/launch.json) 为一款虚构排班产品设计 16 秒双版本计划。[业务演示示例](assets/example.json) 延续 v1 的库存订单。这两份固定时长任务各输出两个 draft。所有计划示例均不含媒体，计划命令不联网、不生成视频。下次运行请更换输出目录。
 
 ```text
 example-plan/
@@ -113,7 +125,7 @@ video-project/
     └── mix.wav             需要声音时提供已对齐的完整混音
 ```
 
-1. 参考 [自主定长 JSON](assets/launch-auto.json)、[固定时长 JSON](assets/launch.json) 或 [操作演示 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
+1. 参考 [跨品类 JSON](assets/launch-value.json)、[自主定长 JSON](assets/launch-auto.json)、[固定时长 JSON](assets/launch.json) 或 [操作演示 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
 2. 不同购买理由或业务决策用不同选题。画幅、渠道、语言或开头变化放在该选题的 `versions`。版本 ID 全批次唯一。发布片优先构思三个不同视觉开头，已定创意可只留一个，`hook` 从 1 起算。
 3. 核对素材授权与脱敏、产品证据和实际动作。仅在真实项目中按核实结果填写 `demo_only`、`cleared` 和 `verified`。示例坐标基于假设的 1920×1080 素材，不能直接套用。
 4. 先导出计划、再预检、最后按交付范围渲染。逐个查看输出目录中的 `manifest.json`。每次命令都需指定新目录。
@@ -132,9 +144,17 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 
 **声音提醒**　基础剪辑器只使用 `soundtrack` 指定的外部完整混音，或按 `silent` 输出静音。不会保留每段视频的原声。要保留解说或现场声，请先按最终时间线混音。每条粗剪按 30 fps 输出，直切、定点裁切或等比留边、烧录字幕。详细字段和格式见 [制作与命令](references/production.md)。
 
+### 从 3.0 升级
+
+完整更新目录。保留旧选题、时间线和素材，无需批量改写 JSON。先跑原项目的 plan，新项目参考 [跨品类样例](assets/launch-value.json)。
+
+1. 给需要记录购买理由的 launch 或 spotlight 增加 `value`。用 `evidence` 对应原镜号，核对素材 `supports` 与 `claim`。若启用 `pace`，保持主张代号一致。
+2. 仅在有比较依据时填写 `value.comparison`。在 `pace.reading` 标记关键观看任务。按最终画幅和时间线复核，脚本只处理已提供的标注。
+3. 逐个打开 `review.md` 复核。已有的外部解析程序需允许 `brief.value`、`brief.review.reading` 等新增字段。脚本新增同目录模块 `value.py`，无需额外安装依赖。
+
 ### 从 2.0 升级
 
-1. 一并更新入口、references、assets 和 scripts。director.py 需要同目录的 pace.py。原数字 seconds 和五种模式继续可用。旧任务没有 pace 时会提醒人工核查。
+1. 一并更新入口、references、assets 和 scripts。director.py 需要同目录的 pace.py 和 value.py。原数字 seconds 和五种模式继续可用。旧任务没有 pace 时会提醒人工核查。
 2. 新发布片可从 [launch-auto.json](assets/launch-auto.json) 开始。AI 为每镜确定 duration，在允许自主定长的版本设置 `"seconds":"auto"`。每镜写 idea，只有明确可删的重复情境或解释才标 optional_repeat，关键披露另设 protect。
 3. 检查 brief.edit 和 review.md，按最终时长重排音乐。pace.readable 按原镜头编号索引，帧号按精剪后时间线填写。每个版本分别标注。脚本不自动读取音频节拍、像素或文案含义。
 4. 旧版 checkpoints.shot 仍指前一帧，新增 at_shot 表示当帧。复核成片时复制 observed.json 到外部项目，按实际编码版本重填再运行 pace.py。详细字段和有意偏移示例见[精剪指南](references/pace.md)。
@@ -168,6 +188,7 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 |---|---|
 | 触发条件、默认交付方式、总流程 | [SKILL.md](SKILL.md) · [展示配置](agents/openai.yaml) |
 | 时长、精剪、可读窗口、音乐卡点 | [精剪指南](references/pace.md) · [检查器](scripts/pace.py) · [测试](scripts/test_pace.py) |
+| 客户动机、卖点、证据、比较 | [选择手册](references/value.md) · [检查器](scripts/value.py) · [回归测试](scripts/test_value.py) |
 | 发布片的创意、留白与商业审片 | [初见手册](references/launch.md) · [初见示例](assets/launch.json) |
 | 业务取证、授权和隐私 | [evidence.md](references/evidence.md) |
 | 选题、黄金开头、平台叙事 | [story.md](references/story.md) |
@@ -193,6 +214,8 @@ python3 -B -m unittest discover -s scripts
 - [ ] 记录重要变化、兼容性影响和迁移方法。
 
 ## 版本记录
+
+**v3.5**　新增跨品类选题和四种审片视角。支持将购买理由绑定到证明镜头，检查可选比较数据和逐项连续观看时间。旧版任务无需迁移。
 
 **v3.0**　客户初见自主定长，品类与价值分开检查。增加有条件的重复镜头精简、声画帧偏差、证据可读交集、文字合计覆盖率、切点前后复核和离线观测示例。原有教学和固定时长批次保持兼容。
 

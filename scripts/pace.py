@@ -5,6 +5,11 @@ import math
 from pathlib import Path
 
 
+# Editing starting points in seconds. Override per task after a real viewing.
+READ_SECONDS = {"glance": 0.5, "number": 1.5, "compare": 2.5, "interface": 3,
+                "logic": 4, "payoff": 2.5, "end": 2, "motion": 1}
+
+
 def check(condition, message):
     if not condition:
         raise ValueError(message)
@@ -92,6 +97,26 @@ def evaluate(data, *, planned=False):
     elif end > 8*fps:
         notes.append("前 8 秒不足以读完主张证据，前移或简化画面")
 
+    tasks = data.get("reading", [])
+    check(isinstance(tasks, list), "reading 应为数组")
+    reading = []
+    for task in tasks:
+        name, kind = task["name"], task["kind"]
+        check(isinstance(name, str) and name.strip() and kind in READ_SECONDS, "检查观看任务名称和类型")
+        seconds = task.get("seconds", READ_SECONDS[kind])
+        shifts = task.get("shifts", 0)
+        check(type(seconds) in (float, int) and math.isfinite(seconds) and seconds > 0
+              and type(shifts) is int and shifts >= 0, "检查观看时间和视线转移次数")
+        minimum = math.ceil(fps*(seconds+0.3*shifts) - 1e-9)
+        check(isinstance(task["windows"], list), "观看区间应为数组")
+        spans = ranges(task["windows"])
+        available = max((b-a for a, b in spans), default=0)
+        missing = max(0, minimum-available)
+        reading.append(dict(name=name, kind=kind, available_frames=available,
+                            min_frames=minimum, missing_frames=missing))
+        if missing:
+            notes.append(f"观看任务 · {name} · 连续时间缺 {missing} 帧，先减少焦点或拆分，再考虑延长")
+
     sync = []
     check(type(data["silent"]) is bool, "silent 应为布尔值")
     events = data.get("hits", [])
@@ -112,7 +137,7 @@ def evaluate(data, *, planned=False):
             notes.append("缺少声音与动作落点")
         elif data.get("peak") not in [h["picture"] for h in events]:
             notes.append("视觉高潮缺少配对落点，请标出声音事件或停拍")
-    return dict(first_readable=first, hold_complete=end, sync=sync, notes=notes,
+    return dict(first_readable=first, hold_complete=end, sync=sync, notes=notes, reading=reading,
                 stage="plan" if planned else "observations", status="manual_review")
 
 
@@ -126,6 +151,13 @@ def from_plan(pace, rows, assets, fps, silent):
         reading = pace.get("readable", {}).get(str(r["original"]), {})
         proofs.append(dict(source=r["asset"], kind=asset["kind"], checked=False,
                            claim=asset.get("supports"), range=[r["start"], r["end"]], readable=reading))
+    selected = {r["original"]: r for r in rows}
+    for task in pace.get("reading", []):
+        shot = task["shot"]
+        check(type(shot) is int and shot in selected, "观看任务引用了已删除或不存在的镜头")
+        row = selected[shot]
+        check(all(row["start"] <= a < b <= row["end"] for a, b in task["windows"]),
+              "观看区间超出精剪后的对应镜头")
     return dict(pace, fps=fps, frames=rows[-1]["end"], silent=silent, proofs=proofs)
 
 

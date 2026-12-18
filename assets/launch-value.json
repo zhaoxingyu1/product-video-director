@@ -1,0 +1,65 @@
+{
+  "demo_only": true,
+  "assets": {
+    "edit": {"kind":"capture","file":"media/type.mp4","description":"待采集。选中标题，修改文字，预览文字沿路径更新","supports":"live-type","cleared":false},
+    "lamp": {"kind":"capture","file":"media/lamp.mp4","description":"待实拍。连续侧拍手臂调整灯头，露出完整底座与桌面光斑","supports":"pivot","cleared":false},
+    "rules": {"kind":"screen","file":"media/rules.png","description":"待核实。测试页并列显示同批任务两种规则的待确认数和退回率","supports":"routing","cleared":false},
+    "wordmark": {"kind":"illustration","file":"media/end.mov","description":"虚构工作室品牌，按产品分别制作","cleared":false}
+  },
+  "topics": [
+    {
+      "id":"type","mode":"spotlight","seconds":"auto","marketing":false,
+      "title":"会转弯的标题","audience":"需要频繁改稿的设计师","goal":"让设计师想亲手改一行字","object":"海报上的一条弧形标题",
+      "desired_recall":"沿曲线排好的标题仍可编辑。","visual_change":"插入一个字，整行字沿原曲线移动。",
+      "verified":false,"evidence":"待录制同一工程里的完整修改和确认。","creative_mode":"product",
+      "art_direction":"让字的弧线决定构图，稳定显示编辑光标和路径。","sound_plan":"输入时给一个短音，整行落稳后停拍。",
+      "value":{"motivation":"临近交稿也经常要改标题","selection":"编辑中的字形变化能回答成品是否可改，单放成品无法回答","objection":"会不会只是一次性导出的图？","boundary":"只展示文字编辑，不承诺自动设计整页","next_step":"换成自己的标题试排","claim":"live-type","evidence":[2],"checked":false,"continuous":true},
+      "hooks":[{"asset":"edit","visual":"极近景，一个编辑光标在弧形标题中闪动，画面退到编辑器"}],
+      "shots":[
+        {"role":"reveal","asset":"edit","duration":2,"visual":"从字形看到光标","direction":"第一拍从可编辑的细节开始"},
+        {"role":"proof","asset":"edit","in":2,"duration":5,"visual":"插入字符，后续字形沿路径移动并保持可编辑","direction":"不换工程，保留选区、操作和最终文字","cue":"输入与停拍"},
+        {"role":"brand","asset":"wordmark","duration":2,"visual":"品牌字沿相同弧度出现","direction":"以曲线回扣，不再重复功能"}
+      ],
+      "versions":[{"id":"type-phone","platform":"手机信息流","ratio":"9:16","soundtrack":"media/type.wav","framing":["fit","fit","fit"],"hook":1,
+        "pace":{"hold_s":3.3,"identity":40,"value":82,"peak":90,"claim":"live-type","required":["选区","新字与曲线"],"readable":{"2":{"选区":[[65,200]],"新字与曲线":[[93,200]]}},
+          "reading":[{"name":"看见新字仍在路径上","kind":"interface","shot":2,"windows":[[93,200]],"shifts":1}],
+          "hits":[{"name":"字形就位","picture":90,"sound":90}]}}]
+    },
+    {
+      "id":"light","mode":"spotlight","seconds":"auto","marketing":false,
+      "title":"光落在手边","audience":"共用长桌的手作爱好者","goal":"想在自己的桌面试用","object":"可转向台灯",
+      "desired_recall":"转动灯头就能把光从书页移向工具。","visual_change":"底座留在原位，光斑从一端滑向另一端。",
+      "verified":false,"evidence":"待实拍同一灯具和桌面，曝光锁定。","creative_mode":"product",
+      "art_direction":"固定侧面机位，手、灯头、光斑保持同框。","sound_plan":"无声，以手离开画面作为停顿。",
+      "value":{"motivation":"在阅读和手作之间切换","selection":"连续展示转向能看清使用方法，比白底外观更贴近这个场景","objection":"需要移动底座吗？","boundary":"只证明该桌面的照明方向，未测亮度和护眼效果","next_step":"在自己的工作台体验","claim":"pivot","evidence":[1],"checked":false,"continuous":true},
+      "hooks":[{"asset":"lamp","visual":"书页被照亮，手指搭在台灯转轴上，转动灯头，光停在工具上"}],
+      "shots":[
+        {"role":"proof","asset":"lamp","duration":5,"visual":"手转动灯头，光停在工具上","direction":"固定曝光，留住底座和光斑"},
+        {"role":"brand","asset":"wordmark","duration":2,"visual":"光照亮字标","direction":"用光的移动收尾"}
+      ],
+      "versions":[{"id":"light-display","platform":"展厅","ratio":"16:9","soundtrack":"silent","framing":["fit","fit"],"hook":1,
+        "pace":{"hold_s":2,"identity":8,"value":65,"peak":75,"silent":true,"claim":"pivot","required":["底座","光斑"],"readable":{"1":{"底座":[[30,150]],"光斑":[[65,150]]}},
+          "reading":[{"name":"跟随光斑移动","kind":"motion","shot":1,"windows":[[45,135]],"seconds":2}]}}]
+    },
+    {
+      "id":"review","mode":"spotlight","seconds":"auto","marketing":false,
+      "title":"两种复核规则","audience":"配置审核流程的主管","goal":"希望用一批自己的任务验证规则","object":"同一批模拟任务",
+      "desired_recall":"上线前能同时检查待确认量和退回率。","visual_change":"切到待确认更少的方案，退回率随之显现。",
+      "verified":false,"evidence":"虚构软件，示例数字不能用于宣传。","creative_mode":"hybrid",
+      "art_direction":"从规则名展开两列，比较时固定列序与单位。","sound_plan":"无声展板，数字稳定后切换视线。",
+      "value":{"motivation":"更改规则前预判取舍","selection":"两个结果朝不同方向变化，能展示主管需要做的决定","objection":"待确认少是否意味着质量更好？","boundary":"只展示模拟任务，不能推算工时、费用或普遍效果","next_step":"在测试环境中复核自己的规则","claim":"routing","evidence":[2],"checked":false,
+        "comparison":{"baseline":{"name":"逐笔复核","origin":"系统试算"},"alternative":{"name":"分级复核","origin":"系统试算"},"scope":"同一批 100 条模拟任务、同一退回定义","difference":"只改复核规则","comparable":false,
+          "primary":"待确认","metrics":{"待确认":{"a":20,"b":17,"unit":"条","source":"试算表第 1 行"},"退回率":{"a":3,"b":5,"unit":"%","source":"试算表第 2 行"}},
+          "statements":[{"metric":"待确认","form":"delta","value":-3,"unit":"条"},{"metric":"退回率","form":"delta","value":2,"unit":"个百分点"}]}},
+      "hooks":[{"asset":"rules","visual":"规则试算页上，两种方案并列，先聚焦待确认量"}],
+      "shots":[
+        {"role":"reveal","asset":"rules","duration":1.5,"visual":"看到试算页","direction":"保留两列来源与试算标签"},
+        {"role":"proof","asset":"rules","duration":6,"visual":"待确认从 20 到 17，退回率从 3% 到 5%","direction":"两个数对依次成为焦点，保留同一批次和两个规则名"},
+        {"role":"brand","asset":"wordmark","duration":2,"visual":"两列合拢为品牌标识","direction":"不宣称自动选优"}
+      ],
+      "versions":[{"id":"review-room","platform":"会议投屏","ratio":"16:9","soundtrack":"silent","framing":["fit","fit","fit"],"hook":1,
+        "pace":{"hold_s":2.5,"identity":10,"value":52,"peak":132,"claim":"routing","required":["试算与规则","待确认","退回率"],"readable":{"2":{"试算与规则":[[45,225]],"待确认":[[50,225]],"退回率":[[132,225]]}},
+          "reading":[{"name":"两种规则的待确认数","kind":"compare","shot":2,"windows":[[50,130]]},{"name":"核对退回率","kind":"compare","shot":2,"windows":[[132,225]]}]}}]
+    }
+  ]
+}

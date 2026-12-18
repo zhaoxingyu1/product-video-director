@@ -12,9 +12,9 @@ import unicodedata
 from pathlib import Path
 
 if __package__:
-    from . import pace
+    from . import pace, value
 else:
-    import pace
+    import pace, value
 
 FPS = 30
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "3:4": (1080, 1440), "1:1": (1080, 1080)}
@@ -256,6 +256,12 @@ def prepare(doc, topic, version):
             warnings.extend(report["notes"])
         else:
             warnings.append("未标注认知与可读时间，请人工复核产品辨识、价值、证据与声画节奏")
+        if "value" in version or "value" in topic:
+            spec = version.get("value", topic.get("value"))
+            assessment = value.review(spec, rows, doc["assets"], VIDEOS, timing)
+            brief["value"] = assessment
+            blockers.extend(assessment["blockers"])
+            warnings.extend(assessment["notes"])
         brief["selected_hook"] = idx
         brief["opening_copy"] = rows[0]["copy"]
         assess_launch(rows, cursor, warnings)
@@ -335,12 +341,21 @@ def export(p, t, folder):
                 lines.append(f'- {title} · ' + ("待查" if frame is None else f'{frame/FPS:g} 秒'))
             for hit in report["sync"]:
                 lines.append(f'- {hit["name"]} · 画面相对声音校正后 {hit["drift"]:+d} 帧（{hit["ms"]:+g} ms）')
+            if report["reading"]:
+                lines.append("### 观看任务 · 最长连续可读时间 / 计划需要")
+            for task in report["reading"]:
+                lines.append(f'- {task["name"]} · {task["available_frames"]/FPS:.2f} / '
+                             f'{task["min_frames"]/FPS:.2f} 秒 · 缺 {task["missing_frames"]} 帧')
             if timing["silent"]:
                 lines.append("- 静音版跳过声画检查，单独复核视觉停顿。")
+        if "value" in b:
+            lines.extend(value.markdown(b["value"]))
         lines.extend(["## 商业审片", "- [ ] 第一次看，以为这是什么产品？从哪一帧看出来？", "- [ ] 静音时看见了哪个独特的产品变化？",
                       "- [ ] 移除宣传语后还能复述购买理由吗？",
                       "- [ ] 有没有让人误解为产品原生功能的后期效果？",
-                      "- [ ] 看完还想亲自尝试哪一件事？"])
+                      "- [ ] 行业人员能否指出被省略的条件、人工操作或代价？",
+                      "- [ ] 导演复核。最吸引人的动作能否直接证明购买理由？",
+                      "- [ ] 销售复核。看完还想亲自尝试哪一件事？"])
     else:
         lines.extend([f'决定 · {t["decision"]}', f'下一步 · {t["next_step"]}'])
     lines.append("## 黄金几秒待核对画面（前一帧与当帧）")
