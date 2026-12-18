@@ -11,6 +11,11 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+if __package__:
+    from . import pace
+else:
+    import pace
+
 FPS = 30
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "3:4": (1080, 1440), "1:1": (1080, 1080)}
 STILLS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -49,8 +54,8 @@ MODES = LAUNCH | {"demo", "solution", "tutorial"}
 LAUNCH_ROLES = ROLES | {"reveal", "proof", "brand"}
 LAUNCH_CHECKS = {
     1: "第一眼的焦点在哪里？",
-    3: "观众在期待哪个变化？",
-    5: "看得出产品有什么特点吗？",
+    3: "第一次观看能说出产品类别或业务用途吗？",
+    5: "客户看见哪一个对自己有价值的变化？",
     8: "哪一处真实产品依据兑现了期待？",
 }
 
@@ -107,6 +112,12 @@ def assess_launch(rows, frames, warnings):
         warnings.append("外加短句超过半片，删减与画面重复的文字")
     if len(rows) >= 4 and len({r["end"] - r["start"] for r in rows}) == 1:
         warnings.append("所有镜头等长，检查是否缺少节奏变化和留白")
+    elif len(rows) >= 4:
+        lengths = [r["end"] - r["start"] for r in rows]
+        if max(lengths) - min(lengths) <= 2:
+            warnings.append("镜头近似等长，检查是否有意等拍")
+    if sum(r["end"]-r["start"] for r in rows if r["caption"] or r["copy"]) > frames/2:
+        warnings.append("字幕与短句合计覆盖超过半片，检查文字是否抢走焦点")
     if all(Path(r["file"]).suffix.lower() in STILLS for r in rows):
         warnings.append("全部素材为静态图片，基础拼接不能呈现动态设计")
 
@@ -157,7 +168,8 @@ def prepare(doc, topic, version):
     require(isinstance(shots, list) and shots, "缺少镜头")
     require(isinstance(framing, list) and len(framing) == len(shots), "每个画幅须逐镜指定 framing")
     target = version.get("seconds", topic.get("seconds"))
-    require(number(target) and target > 0, "seconds 必须为正数")
+    automatic = launch and target == "auto"
+    require(automatic or (number(target) and target > 0), "seconds 须为正数，发布片也可用 auto")
     cursor, rows, warnings, blockers = 0, [], [], []
     if launch and len(choices) < 3 and topic.get("marketing", True):
         warnings.append("视觉开头不足三种，确认创意已选定或素材有限")
@@ -220,8 +232,30 @@ def prepare(doc, topic, version):
                          start=cursor, end=cursor+frames, visual=visual, caption=text,
                          voice=voice, copy=copy, cue=cue, direction=field(shot, "direction"), crop=crop))
         cursor += frames
+    if automatic:
+        target = cursor/FPS
     require(abs(cursor-round(target*FPS)) <= 1, f"总长 {cursor/FPS:.2f} 秒与目标 {target} 不符")
     if launch:
+        before = cursor
+        rows, cuts = pace.refine(rows, shots, automatic)
+        cursor = rows[-1]["end"]
+        brief["edit"] = dict(automatic=automatic, before_frames=before, after_frames=cursor,
+                             repeats=cuts, text_frames=sum(r["end"]-r["start"] for r in rows
+                                                          if r["copy"] or r["caption"]))
+        if before != cursor:
+            warnings.append("已精简明确标记的重复镜头，请按新时间线重查取景、音乐、证据与披露")
+        if any(not cut["removed"] for cut in cuts):
+            warnings.append("有重复信息待精剪，请检查是否增加新依据或承担品牌回扣")
+        timing = version.get("pace", topic.get("pace"))
+        if timing is not None:
+            require(isinstance(timing, dict), "pace 应为对象")
+            data = pace.from_plan(timing, rows, doc["assets"], FPS, audio == "silent")
+            report = pace.evaluate(data, planned=True)
+            brief["pace"] = data
+            brief["review"] = report
+            warnings.extend(report["notes"])
+        else:
+            warnings.append("未标注认知与可读时间，请人工复核产品辨识、价值、证据与声画节奏")
         brief["selected_hook"] = idx
         brief["opening_copy"] = rows[0]["copy"]
         assess_launch(rows, cursor, warnings)
@@ -239,7 +273,9 @@ def prepare(doc, topic, version):
         if point > cursor/FPS + 0.001:
             continue
         r = next(row for row in rows if row["end"] >= point*FPS)
-        checks[str(point)] = {"shot": r["n"], "visual": r["visual"], "caption": r["caption"]}
+        current = next((row["n"] for row in rows if row["start"] <= point*FPS < row["end"]), None)
+        checks[str(point)] = {"shot": r["n"], "at_shot": current, "visual": r["visual"],
+                              "caption": r["caption"]}
     return dict(topic=tid, id=vid, mode=mode, brief=brief, ratio=ratio, platform=version["platform"],
                 audio=audio, frames=cursor, rows=rows, checkpoints=checks,
                 warnings=warnings, blockers=list(dict.fromkeys(blockers)))
@@ -281,16 +317,37 @@ def export(p, t, folder):
         for key, label in (("must_keep", "保留"), ("must_not_imply", "禁止暗示"), ("omit", "舍弃")):
             if b[key]:
                 lines.append(label + " · " + "、".join(b[key]))
-        lines.extend(["## 商业审片", "- [ ] 静音时看见了哪个独特的产品变化？",
+        edit = b["edit"]
+        method = "自主定长" if edit["automatic"] else "指定时长"
+        lines.extend(["## 时长与二次精剪",
+                      f'{method} · 初排 {edit["before_frames"]/FPS:g} 秒 → 当前 {p["frames"]/FPS:g} 秒 · '
+                      f'外加文字预计覆盖 {edit["text_frames"]/p["frames"]:.0%}'])
+        for cut in edit["repeats"]:
+            action = "已删" if cut["removed"] else "复核保留原因"
+            lines.append(f'- 原镜 {cut["original"]} · {cut["idea"]} · {cut["frames"]/FPS:g} 秒 · {action}')
+        lines.append("- [ ] 每镜新增了什么？试删一次，确认缩短后仍看得清条件、单位与结果。")
+        if "pace" in b:
+            timing, report = b["pace"], b["review"]
+            lines.append("## 计划落点 · 按人工标注估计，须回看输出")
+            for key, title in (("identity", "产品辨识"), ("value", "价值出现"), ("peak", "视觉高潮"),
+                               ("first_readable", "证据可读"), ("hold_complete", "满足停留")):
+                frame = (report if key in report else timing).get(key)
+                lines.append(f'- {title} · ' + ("待查" if frame is None else f'{frame/FPS:g} 秒'))
+            for hit in report["sync"]:
+                lines.append(f'- {hit["name"]} · 画面相对声音校正后 {hit["drift"]:+d} 帧（{hit["ms"]:+g} ms）')
+            if timing["silent"]:
+                lines.append("- 静音版跳过声画检查，单独复核视觉停顿。")
+        lines.extend(["## 商业审片", "- [ ] 第一次看，以为这是什么产品？从哪一帧看出来？", "- [ ] 静音时看见了哪个独特的产品变化？",
                       "- [ ] 移除宣传语后还能复述购买理由吗？",
                       "- [ ] 有没有让人误解为产品原生功能的后期效果？",
                       "- [ ] 看完还想亲自尝试哪一件事？"])
     else:
         lines.extend([f'决定 · {t["decision"]}', f'下一步 · {t["next_step"]}'])
-    lines.append("## 黄金几秒待核对画面（按检查点前一帧）")
+    lines.append("## 黄金几秒待核对画面（前一帧与当帧）")
     for point, r in p["checkpoints"].items():
         question = LAUNCH_CHECKS[int(point)] if p["mode"] in LAUNCH else ""
-        lines.append(f'- {point} 秒 · 镜头 {r["shot"]} · {r["visual"]} {r["caption"]} {question}'.rstrip())
+        now = r["at_shot"] or "片尾"
+        lines.append(f'- {point} 秒 · 前一帧镜头 {r["shot"]}，当帧 {now} · 前帧内容 · {r["visual"]} {r["caption"]} {question}'.rstrip())
     lines.append("## 逐镜复核")
     for r in rows:
         note = f'- {r["n"]} · {r["start"]/FPS:g}–{r["end"]/FPS:g} 秒 · {r["visual"]} · {r["direction"]}'
@@ -347,7 +404,11 @@ def preflight(p, root, cache):
     if p["audio"] != "silent":
         path = local(root, p["audio"], AUDIO)
         info = probe(path)
-        require(duration(info, stream(info, "audio"))+0.04 >= p["frames"]/FPS, "混音文件比画面短")
+        seconds = duration(info, stream(info, "audio"))
+        require(seconds+0.04 >= p["frames"]/FPS, "混音文件比画面短")
+        edit = p["brief"].get("edit")
+        if edit and edit["before_frames"] != edit["after_frames"]:
+            require(abs(seconds-p["frames"]/FPS) <= .04, "自动删镜后需按精剪时长重新混音")
         p["mix"] = path
 
 

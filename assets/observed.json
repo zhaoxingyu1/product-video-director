@@ -1,0 +1,16 @@
+{
+  "fps":30, "frames":780, "silent":false,
+  "identity":15, "value":135, "peak":105, "hold_s":1.5,
+  "claim":"same-order", "required":["同批","方案","计费重和单位"],
+  "proofs":[{
+    "source":"虚构测试标注，仅用于演示时间检查",
+    "kind":"capture", "claim":"same-order", "checked":true, "range":[120,270],
+    "readable":{"同批":[[120,256]],"方案":[[127,256]],"计费重和单位":[[135,246]]}
+  }],
+  "tolerance":2,
+  "hits":[
+    {"name":"合箱，故意放入超差样本","picture":105,"sound":97},
+    {"name":"系统切换","picture":180,"sound":179},
+    {"name":"提前两帧的引导音","picture":420,"sound":418,"offset":2}
+  ]
+}

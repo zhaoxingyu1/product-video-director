@@ -1,0 +1,47 @@
+{
+  "demo_only":true,
+  "assets":{
+    "model":{"kind":"illustration","file":"media/boxes.mov","description":"原创装箱示意，需保留示意标记","cleared":false},
+    "result":{"kind":"capture","file":"media/compare.mp4","supports":"same-order","description":"待核实的演示环境。同批样件，两种箱型组合，完整计费重与单位","cleared":false},
+    "items":{"kind":"capture","file":"media/items.mp4","description":"批量输入，匹配结果，核对数量与单位","cleared":false},
+    "position":{"kind":"capture","file":"media/position.mp4","description":"同一方案，实际悬停对应料号与箱内高亮","cleared":false},
+    "logo":{"kind":"illustration","file":"media/end.mov","description":"虚构品牌收尾","cleared":false}
+  },
+  "topics":[{
+    "id":"sample-pack","mode":"launch","seconds":"auto","title":"同一批货，两种装法",
+    "audience":"第一次接触系统的发运主管","goal":"让客户提出用自己的清单演示",
+    "object":"一批演示货物","desired_recall":"智能装箱系统能在发运前比较同一批货的计费重。",
+    "visual_change":"同一批货物从多箱分装切到合箱，系统列出两种计费重。",
+    "evidence":"示例。需要核实 result 的同批标识、两组箱数、计费重、单位。不得作为客户实绩。",
+    "verified":false,"creative_mode":"hybrid","marketing":true,
+    "art_direction":"用原生装箱图颜色连接包装示意与结果。数字比较时镜头正对界面。",
+    "sound_plan":"先定揭晓与停拍，合箱完成对应第一重音，选择方案对应轻击，结尾只留一次纸响。",
+    "must_keep":["演示算例","同批数量","计费重及单位","三维示意"],"must_not_imply":["保证省运费","已经发货"],"omit":["登录","收件人","重复汇总"],
+    "hooks":[
+      {"asset":"model","visual":"同批货的多个纸箱展开，转入系统的箱型组合","line":"智能装箱系统"},
+      {"asset":"result","visual":"相同货物出现两种计费重，回看两种箱型"},
+      {"asset":"position","visual":"料号被选中，箱内位置随之亮起"}
+    ],
+    "shots":[
+      {"role":"reveal","asset":"model","duration":2,"idea":"识别产品","visual":"纸箱与品类","direction":"第一秒认出装箱软件，保留示意标记","cue":"纸面轻响"},
+      {"role":"scene","asset":"model","in":2,"duration":2,"idea":"分装与合箱","visual":"同批样件落入另一种组合","direction":"给最后一只箱子的落地留出画面","cue":"合箱完成才落重音"},
+      {"role":"proof","asset":"result","duration":5,"idea":"比较计费重","visual":"同批样件的两个计费重并列","direction":"4.5 秒起同屏看清单位和条件，结果停稳再切","cue":"选择方案时轻击"},
+      {"role":"explain","asset":"model","duration":4,"idea":"分装与合箱","optional_repeat":true,"visual":"换个角度重复同一组合","direction":"不增加信息，可删，无独立披露"},
+      {"role":"action","asset":"items","duration":3,"idea":"输入来源","visual":"批量匹配样件","direction":"保留实际匹配数与例外提示","cue":"短促键音"},
+      {"role":"action","asset":"position","duration":6,"idea":"核对位置","visual":"真实悬停，高亮箱内对应货物","direction":"跟随一个料号，停稳再切回计费比较","cue":"两次定位音"},
+      {"role":"result","asset":"result","in":5,"duration":5,"idea":"解释差异","visual":"同一订单核对实重、抛重与计费重","direction":"说明两种方案差异，保留原单位及算例标识","cue":"撤去节拍，给阅读留白"},
+      {"role":"brand","asset":"logo","duration":3,"idea":"品牌收尾","visual":"箱体胶带合拢","copy":"先算，再装。","direction":"品类与品牌同框","cue":"纸响收束"}
+    ],
+    "versions":[{
+      "id":"pack-meeting","platform":"客户初见投屏","ratio":"16:9","hook":1,"soundtrack":"media/final-26.wav",
+      "framing":["fit","fit","fit","fit","fit","fit","fit","fit"],
+      "pace":{"identity":15,"value":135,"peak":105,"claim":"same-order","required":["同批","方案","计费重和单位"],
+        "readable":{
+          "3":{"同批":[[120,256]],"方案":[[127,256]],"计费重和单位":[[135,246]]},
+          "7":{"同批":[[540,675]],"方案":[[540,675]],"计费重和单位":[[564,680]]}
+        },
+        "hits":[{"name":"最后一箱落定","picture":105,"sound":105},{"name":"切换方案","picture":180,"sound":179},{"name":"料号定位","picture":420,"sound":420},{"name":"纸面合拢","picture":708,"sound":707}]
+      }
+    }]
+  }]
+}

@@ -2,7 +2,7 @@
 
 ## 选择流程
 
-1. 只做选题或脚本时直接交付。批次或需要字幕时，从 [初见示例](../assets/launch.json) 或 [业务演示示例](../assets/example.json) 复制结构到新项目。示例纯属虚构。按真实资料重写并保留来源，禁止拿示例当客户实测。
+1. 只做选题或脚本时直接交付。批次或需要字幕时，从 [自主定长示例](../assets/launch-auto.json)、[初见示例](../assets/launch.json) 或 [业务演示示例](../assets/example.json) 复制结构到新项目。示例纯属虚构。按真实资料重写并保留来源，禁止拿示例当客户实测。
 2. 用户要求高品质动效时，在可用项目中按镜头实际制作。HyperFrames 适合 HTML 场景、大量变量和同时间点对比。先核对当前版本的本地命令与文档，用独立场景承载每个动作，明确变量和时间，检查布局、对比度和实际采样数。使用批量渲染前转换为该引擎所需的变量行，核对失败清单。不要把本工具 JSON 直接传成引擎参数。
 3. 已有 React 组件或复杂数据动画可用 Remotion。按输入数据计算尺寸、时长和帧数，按帧驱动动画，核算转场重叠。复核对应版本的公司许可。未获授权不得使用收费、账户绑定、遥测或外传服务处理内部资料。
 4. 若已有经核实的实拍、图片、录屏和外部混音，仅需基础拼接，可用随附脚本。它按镜头定点取景、等比留边、直切、烧录字幕，使用单条外部混音或静音。没有自动运镜、旁白生成、音乐制作和画面识别。高阶动效、生成场景和复杂声音设计由可用工具按分镜执行，禁止将基础剪辑说成定制成片。
@@ -17,15 +17,15 @@ python3 scripts/director.py check /path/to/project/jobs.json --out /path/to/proj
 python3 scripts/director.py render /path/to/project/jobs.json --out /path/to/project/cuts-01
 ```
 
-- 需要 Python 3.9 或更高版本。plan 只用标准库，无联网、无媒体生成。按版本导出 shots.csv、direction.json、review.md 及适用的 captions.srt，根目录有 manifest.json。检查点按该秒之前的最后一帧抽取预计画面。计划不代表已验证。
+- 需要 Python 3.9 或更高版本。plan 只用标准库，无联网、无媒体生成。按版本导出 shots.csv、direction.json、review.md 及适用的 captions.srt，根目录有 manifest.json。检查点保留该秒之前的最后一帧与当帧所在的镜头号，片尾当帧为空。计划不代表已验证。
 - check 使用 ffprobe 读取本地素材，检查时长、裁切范围、媒体轨与外部混音长度。render 会再次检查，另需 FFmpeg 的 libx264。混音版要有 AAC，有字幕时要有 ass 及可用中文字体。默认字体 Noto Sans CJK SC，检查实际字体回退。输出 preview.mp4 是待审粗剪。
-- 默认丢弃输入原声。需要原声、配音、音乐或音效时先按最终剪辑时间线另做全长混音，并在 soundtrack 指定文件。片尾超出画面的混音会被截短，不足则报错。不能为了通过检查擅自改成静音。
+- 默认丢弃输入原声。需要原声、配音、音乐或音效时先按最终剪辑时间线另做全长混音，并在 soundtrack 指定文件。普通项目片尾超长的混音会截短，不足则报错。自动删镜后混音须与精剪长度相符，再听检所有落点。不能为了通过检查擅自改成静音。
 - plan 中 draft 表示仍有阻断项，planned 表示结构就绪。check 的 checked 表示通过工具预检。render 的 needs_review 表示产物仍需审片。blocked、error 导致非零退出，其他有效版本继续。修复后用新目录运行。不要覆盖已有目录。
 - 仅读取自己确认可信的本地项目。输入媒体应是普通本地独立文件，禁止播放列表、外部引用或网络媒体。所有媒体路径在 JSON 所在项目内。只把授权的脱敏素材写入本地清单。
 
 ## 数据约定
 
-参照 assets/launch.json 和 assets/example.json。文件为 UTF-8 JSON。字段秒数为数字，按 30 fps 四舍五入到帧。总时长允许 1 帧误差。
+参照 assets/launch.json 和 assets/example.json。文件为 UTF-8 JSON。字段秒数为数字，按 30 fps 四舍五入到帧。指定总时长允许 1 帧误差。launch 与 spotlight 的 seconds 可填 `"auto"`，按各镜实际帧数累计并执行明确授权的精简。字段、限制和复测命令见[定长、卡点与精剪](pace.md)。
 
 | 对象 | 字段与含义 |
 |---|---|

@@ -1,6 +1,6 @@
-# 产品视频导演 · Product Video Director 2.0
+# 产品视频导演 · Product Video Director 3.0
 
-第一次向客户介绍产品，先找出一个值得买家记住的变化，让产品自己完成展示。默认使用有授权的音乐、动作音和极简文字，允许纯视觉开场。旁白和逐句字幕默认关闭。适用于企业软件、AI 工具、实体产品与多渠道批量生产。
+只给产品链接或素材，就可以由导演挑选购买理由、决定片长、设计音乐落点和完成二次精剪。陌生客户先看懂产品用途，再看清变化和证据。默认使用有授权的音乐、动作音和极简文字，允许纯视觉开场。旁白和逐句字幕默认关闭。适用于企业软件、AI 工具、实体产品与多渠道批量生产。
 
 **[快速开始](#快速开始) · [安装到 Codex](#安装到-codex) · [初见导演手册](references/launch.md) · [批量制作](#批量制作) · [维护指南](#维护指南)**
 
@@ -14,6 +14,20 @@
 
 Skill 指导 AI 选卖点、设计画面和声音、组织制作与审片。Python 工具能导出导演方案、预检素材和生成基础粗剪。复杂动效、音乐、配音和精剪要在具体项目里制作。仓库没有账号、客户录屏、付费服务或预装渲染引擎。
 
+## 3.0 怎样决定片长
+
+客户初见默认由导演定长。先判断观众会不会把软件误认成服务，再安排真实画面、音乐和视觉高潮。交付前在草稿上做一次删减试验，复查小屏、静音和有声版。明确指定片长、约数或上限时保留约束。具体标准见[定长、卡点与精剪](references/pace.md)。
+
+| 经常遇到的问题 | 3.0 的处理 |
+|---|---|
+| 一分钟太慢 | 每镜写出新增信息，留下最短且完整的因果链。批次逐条计算 |
+| 画面漂亮，看不出卖什么 | 前 3 秒检查品类，前 5 秒检查价值，前 8 秒检查对应证据能否稳定读完 |
+| 有音乐却没卡点 | 分别记录动作落稳帧和声音起点，按帧计算偏差，回听最终混音 |
+| 已经展示结果，观众没看清 | 检查关键字段同时可读的连续区间，换画幅后重新标注 |
+| 同一件事来回说 | 先试删，保留新增的依据、真实操作、必要披露和有意呼应 |
+
+这些观察点用来发现问题。只有真实客户反馈能支持理解度和购买意愿的判断。
+
 ## 快速开始
 
 Python 3.9+ 即可离线试跑测试和计划。在 macOS 或 Linux 执行以下命令。Windows 可将 python3 替换为 py -3。已解压用户进入含 SKILL.md 的目录，从测试命令开始。
@@ -21,12 +35,16 @@ Python 3.9+ 即可离线试跑测试和计划。在 macOS 或 Linux 执行以下
 ```sh
 git clone https://github.com/zhaoxingyu1/product-video-director.git
 cd product-video-director
-python3 -B scripts/test_director.py
+python3 -B -m unittest discover -s scripts
+python3 -B scripts/director.py plan assets/launch-auto.json --out ./example-plan-auto
+python3 -B scripts/pace.py assets/observed.json
 python3 -B scripts/director.py plan assets/launch.json --out ./example-plan
 python3 -B scripts/director.py plan assets/example.json --out ./example-plan-demo
 ```
 
-[初见示例](assets/launch.json) 为一款虚构排班产品设计 16 秒双版本计划。[业务演示示例](assets/example.json) 延续 v1 的库存订单。两份任务各输出两个 draft，没有附带媒体，不联网、不生成视频。下次运行请更换输出目录。
+[自主定长示例](assets/launch-auto.json) 输出一个虚构装箱片草案。打开 `example-plan-auto/pack-meeting/review.md` 可看到初排 30 秒、精剪 26 秒、预计第 6 秒满足证据阅读窗口，以及声画落点。这里的 26 秒只适用于该例。[观测样例](assets/observed.json) 刻意设有 8 帧偏差，用于验证提醒。
+
+[固定片长初见示例](assets/launch.json) 为一款虚构排班产品设计 16 秒双版本计划。[业务演示示例](assets/example.json) 延续 v1 的库存订单。这两份固定时长任务各输出两个 draft。三个示例均不含媒体，计划命令不联网、不生成视频。下次运行请更换输出目录。
 
 ```text
 example-plan/
@@ -58,6 +76,10 @@ git clone https://github.com/zhaoxingyu1/product-video-director.git ~/.agents/sk
 
 ### 调用示例
 
+**由导演定长**
+
+> $product-video-director 根据这个产品链接为新客户做一条展示片。你掌握时长，先让观众看出这是做什么的，默认无旁白。请完成制作和精剪。
+
 **客户初见**
 
 > $product-video-director 根据这个系统的产品资料，给第一次见面的客户做一条 40 秒发布片，用于会议投屏。只留下一个值得记住的产品变化，先给我创意和分镜。
@@ -76,7 +98,7 @@ git clone https://github.com/zhaoxingyu1/product-video-director.git ~/.agents/sk
 
 ### 审核初见片
 
-首帧和第 1 秒找视觉中心，第 3 秒判断观众期待什么，第 5 秒检查产品辨识度，第 8 秒找真实依据。时点是创意检查提示。遮住宣传字，静音观看，判断能否复述最打动人的产品变化。操作类另见 [业务演示与教学](references/story.md)。
+首帧和第 1 秒找视觉中心，前 3 秒辨认产品或业务用途，前 5 秒看出客户价值，前 8 秒检查真实依据能否读完。时点是创意检查提示。遮住宣传字，静音观看，判断能否复述最打动人的产品变化。操作类另见 [业务演示与教学](references/story.md)。
 
 ## 批量制作
 
@@ -91,7 +113,7 @@ video-project/
     └── mix.wav             需要声音时提供已对齐的完整混音
 ```
 
-1. 参考 [发布片 JSON](assets/launch.json) 或 [操作演示 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
+1. 参考 [自主定长 JSON](assets/launch-auto.json)、[固定时长 JSON](assets/launch.json) 或 [操作演示 JSON](assets/example.json) 新建 `jobs.json`。素材路径相对于该 JSON。按真实素材重写选题、时长、源起点和取景坐标。
 2. 不同购买理由或业务决策用不同选题。画幅、渠道、语言或开头变化放在该选题的 `versions`。版本 ID 全批次唯一。发布片优先构思三个不同视觉开头，已定创意可只留一个，`hook` 从 1 起算。
 3. 核对素材授权与脱敏、产品证据和实际动作。仅在真实项目中按核实结果填写 `demo_only`、`cleared` 和 `verified`。示例坐标基于假设的 1920×1080 素材，不能直接套用。
 4. 先导出计划、再预检、最后按交付范围渲染。逐个查看输出目录中的 `manifest.json`。每次命令都需指定新目录。
@@ -109,6 +131,13 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 | `render` | 另需 FFmpeg，支持 libx264，有字幕时需要 ass 与中文字体，有声音时需要 AAC | `needs_review` 已生成 `preview.mp4`，仍需审片 |
 
 **声音提醒**　基础剪辑器只使用 `soundtrack` 指定的外部完整混音，或按 `silent` 输出静音。不会保留每段视频的原声。要保留解说或现场声，请先按最终时间线混音。每条粗剪按 30 fps 输出，直切、定点裁切或等比留边、烧录字幕。详细字段和格式见 [制作与命令](references/production.md)。
+
+### 从 2.0 升级
+
+1. 一并更新入口、references、assets 和 scripts。director.py 需要同目录的 pace.py。原数字 seconds 和五种模式继续可用。旧任务没有 pace 时会提醒人工核查。
+2. 新发布片可从 [launch-auto.json](assets/launch-auto.json) 开始。AI 为每镜确定 duration，在允许自主定长的版本设置 `"seconds":"auto"`。每镜写 idea，只有明确可删的重复情境或解释才标 optional_repeat，关键披露另设 protect。
+3. 检查 brief.edit 和 review.md，按最终时长重排音乐。pace.readable 按原镜头编号索引，帧号按精剪后时间线填写。每个版本分别标注。脚本不自动读取音频节拍、像素或文案含义。
+4. 旧版 checkpoints.shot 仍指前一帧，新增 at_shot 表示当帧。复核成片时复制 observed.json 到外部项目，按实际编码版本重填再运行 pace.py。详细字段和有意偏移示例见[精剪指南](references/pace.md)。
 
 ### 从 1.0 升级
 
@@ -138,6 +167,7 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 | 修改目标 | 建议先读 |
 |---|---|
 | 触发条件、默认交付方式、总流程 | [SKILL.md](SKILL.md) · [展示配置](agents/openai.yaml) |
+| 时长、精剪、可读窗口、音乐卡点 | [精剪指南](references/pace.md) · [检查器](scripts/pace.py) · [测试](scripts/test_pace.py) |
 | 发布片的创意、留白与商业审片 | [初见手册](references/launch.md) · [初见示例](assets/launch.json) |
 | 业务取证、授权和隐私 | [evidence.md](references/evidence.md) |
 | 选题、黄金开头、平台叙事 | [story.md](references/story.md) |
@@ -151,7 +181,7 @@ python3 -B scripts/director.py render ../video-project/jobs.json --out ../video-
 ```sh
 git status --short
 git pull --ff-only
-python3 -B scripts/test_director.py
+python3 -B -m unittest discover -s scripts
 ```
 
 **提交前检查**
@@ -163,6 +193,8 @@ python3 -B scripts/test_director.py
 - [ ] 记录重要变化、兼容性影响和迁移方法。
 
 ## 版本记录
+
+**v3.0**　客户初见自主定长，品类与价值分开检查。增加有条件的重复镜头精简、声画帧偏差、证据可读交集、文字合计覆盖率、切点前后复核和离线观测示例。原有教学和固定时长批次保持兼容。
 
 **v2.0**　初次展示默认发布片。加入艺术指导、黄金几秒检查、音乐与音效规划、纯视觉开场、误解检查、按画面去重、导演方案导出和新旧两套示例。原有功能演示任务继续兼容。
 

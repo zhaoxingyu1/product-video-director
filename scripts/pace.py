@@ -1,0 +1,145 @@
+"""Frame-based film review for planned and manually observed timelines."""
+import argparse
+import json
+import math
+from pathlib import Path
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def refine(rows, shots, automatic):
+    """Remove only opted-in, repeated context. Keep source offsets and crops."""
+    kept, cuts, seen = [], [], set()
+    cursor = 0
+    for r, shot in zip(rows, shots):
+        idea = shot.get("idea", "")
+        opted = shot.get("optional_repeat", False)
+        check(isinstance(idea, str) and type(opted) is bool, "检查 idea 和 optional_repeat")
+        idea = idea.strip()
+        if opted:
+            check(idea and r["role"] in ("scene", "explain") and r["n"] not in (1, len(rows))
+                  and not any(r[k] for k in ("voice", "caption", "copy", "cue"))
+                  and not shot.get("protect"), "仅可标记无文案、无声音事件、未保护的中间情境或解释镜头")
+        length = r["end"] - r["start"]
+        if idea and idea in seen:
+            cuts.append(dict(original=r["n"], idea=idea, frames=length, removed=automatic and opted))
+            if automatic and opted:
+                continue
+        seen.add(idea)
+        kept.append(dict(r, idea=idea, original=r["n"], n=len(kept)+1, start=cursor, end=cursor+length))
+        cursor += length
+    return kept, cuts
+
+
+def evaluate(data, *, planned=False):
+    """Review one cut. All time intervals are half-open, in output frames."""
+    fps, total = data["fps"], data["frames"]
+    check(type(fps) in (float, int) and math.isfinite(fps) and fps > 0
+          and type(total) is int and total > 0, "帧率与总帧数须为正数")
+    notes = []
+
+    def frame(f):
+        check(type(f) is int and 0 <= f < total, "事件须为片内帧号")
+        return f
+
+    def ranges(items):
+        merged = []
+        for a, b in sorted(items):
+            check(type(a) is int and type(b) is int and 0 <= a < b <= total, "可读区间超出画面")
+            if merged and a <= merged[-1][1]:
+                merged[-1][1] = max(b, merged[-1][1])
+            else:
+                merged.append([a, b])
+        return merged
+
+    for key, label, deadline in [('identity', '产品辨识', 3), ('value', '客户价值', 5), ('peak', '视觉高潮', None)]:
+        if data.get(key) is None:
+            notes.append(label+"尚未标注")
+        else:
+            at = frame(data[key])
+            if deadline and at >= fps*deadline:
+                notes.append(f"{label}到第 {deadline} 秒仍未建立，请复核")
+
+    need, claim = data["required"], data["claim"]
+    check(isinstance(claim, str) and claim.strip() and isinstance(need, list) and need
+          and all(isinstance(x, str) and x.strip() for x in need) and len(set(need)) == len(need),
+          "需要主张 claim 和不重复的必读字段 required")
+    hold = data.get("hold_s", 1.5)
+    check(type(hold) in (float, int) and math.isfinite(hold) and hold > 0, "hold_s 须为正数")
+    length = math.ceil(fps*hold)
+    windows = []
+    for proof in data.get("proofs", []):
+        a, b = ranges([proof["range"]])[0]
+        if (proof.get("claim") != claim or proof.get("kind") not in ("capture", "screen", "photo")
+                or not proof.get("source") or (not planned and proof.get("checked") is not True)):
+            notes.append("有证据的主张、来源、核对状态或素材类型不符，未计入")
+            continue
+        common = [[a, b]]
+        for name in need:
+            spans = ranges(proof["readable"].get(name, []))
+            if not spans:
+                notes.append(f"未标注可读字段 · {name}")
+            common = [[max(x, u), min(y, v)] for x, y in common for u, v in spans
+                      if max(x, u) < min(y, v)]
+        windows.extend([x, y] for x, y in common if y-x >= length)
+    first = min(windows)[0] if windows else None
+    end = first+length if windows else None
+    if not windows:
+        notes.append("没有同一来源、同一镜头内连续可读的主张证据")
+    elif end > 8*fps:
+        notes.append("前 8 秒不足以读完主张证据，前移或简化画面")
+
+    sync = []
+    check(type(data["silent"]) is bool, "silent 应为布尔值")
+    events = data.get("hits", [])
+    check(isinstance(events, list), "hits 应为数组")
+    if data["silent"]:
+        check(not events, "静音版不可含卡点，请独立检查视觉节奏")
+    else:
+        tol = data.get("tolerance", 2)
+        check(type(tol) is int and tol >= 0, "tolerance 应为非负帧数")
+        for h in events:
+            name, offset = h["name"], h.get("offset", 0)
+            check(isinstance(name, str) and name.strip() and type(offset) is int, "检查卡点名称和预设偏移帧")
+            delta = frame(h["picture"]) - frame(h["sound"]) - offset
+            sync.append(dict(name=name, drift=delta, ms=round(delta*1000/fps, 1)))
+            if abs(delta) > tol:
+                notes.append(f"卡点偏差 · {name} · {delta:+d} 帧")
+        if not events:
+            notes.append("缺少声音与动作落点")
+        elif data.get("peak") not in [h["picture"] for h in events]:
+            notes.append("视觉高潮缺少配对落点，请标出声音事件或停拍")
+    return dict(first_readable=first, hold_complete=end, sync=sync, notes=notes,
+                stage="plan" if planned else "observations", status="manual_review")
+
+
+def from_plan(pace, rows, assets, fps, silent):
+    """Bind reader annotations to actual selected source and final cut boundaries."""
+    proofs = []
+    for r in rows:
+        if r["role"] not in ("proof", "result"):
+            continue
+        asset = assets[r["asset"]]
+        reading = pace.get("readable", {}).get(str(r["original"]), {})
+        proofs.append(dict(source=r["asset"], kind=asset["kind"], checked=False,
+                           claim=asset.get("supports"), range=[r["start"], r["end"]], readable=reading))
+    return dict(pace, fps=fps, frames=rows[-1]["end"], silent=silent, proofs=proofs)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("observations", type=Path)
+    args = parser.parse_args()
+    try:
+        data = json.loads(args.observations.read_text(encoding="utf-8-sig"))
+        result = evaluate(data)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
+        parser.error(str(error))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,4 @@
 interface:
   display_name: "产品视频导演"
-  short_description: "客户初见发布片、产品亮点、售前演示、操作教学与批量出片"
-  default_prompt: "使用 $product-video-director，为初次接触产品的客户设计发布片。优先展示最值得记住的产品变化，默认用音乐、动作音和极简文字，无旁白。"
+  short_description: "自主定长、音乐卡点、客户初见发布片、业务演示与批量制作"
+  default_prompt: "使用 $product-video-director，为初次接触产品的客户设计发布片。自行决定合适片长，让客户先认出产品、看懂价值，再随音乐揭晓真实结果，交付前二次精剪，默认用音乐、动作音和极简文字，无旁白。"
