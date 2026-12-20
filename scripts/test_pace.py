@@ -72,6 +72,21 @@ class Timing(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.review()
 
+    def test_hold_s_float_precision_and_peak_none(self):
+        self.data["hold_s"] = 2.1
+        self.data["hits"][0]["sound"] = 105
+        r = self.review()
+        self.assertEqual(r["hold_complete"], 135 + 63)
+        self.data["peak"] = None
+        notes = self.review()["notes"]
+        self.assertIn("视觉高潮尚未标注", notes)
+        self.assertNotIn("视觉高潮缺少配对落点，请标出声音事件或停拍", notes)
+
+    def test_malformed_spans_rejected(self):
+        self.source["readable"]["方案"] = [[140, "bad"]]
+        with self.assertRaises(ValueError):
+            self.review()
+
 
 class Edits(unittest.TestCase):
     def setUp(self):
@@ -155,6 +170,21 @@ class Edits(unittest.TestCase):
             review = (root/"out"/"pack-meeting"/"review.md").read_text(encoding="utf-8")
             self.assertIn("30 秒 → 当前 26 秒", review)
             self.assertIn("满足停留 · 6 秒", review)
+            self.assertIn("原镜 7", review)
+
+    def test_pace_silent_conflict_and_orphan_readable(self):
+        self.version["pace"]["silent"] = True
+        with self.assertRaisesRegex(ValueError, "冲突"):
+            self.plan()
+        del self.version["pace"]["silent"]
+        self.version["pace"]["readable"]["4"] = {"同批": [[120, 180]]}
+        with self.assertRaisesRegex(ValueError, "readable"):
+            self.plan()
+
+    def test_non_bool_protect_rejected(self):
+        self.topic["shots"][3]["protect"] = "false"
+        with self.assertRaisesRegex(ValueError, "protect"):
+            self.plan()
 
 
 if __name__ == "__main__":

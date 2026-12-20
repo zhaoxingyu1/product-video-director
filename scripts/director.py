@@ -22,17 +22,19 @@ STILLS = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEOS = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
 AUDIO = {".wav", ".aac", ".m4a", ".mp3", ".flac", ".ogg"}
 ROLES = {"scene", "before", "action", "result", "cta", "explain"}
+DEFAULT_FONT = "Noto Sans CJK SC"
+DEFAULT_PAD = "111111"
 
 
-def require(value, message):
-    if not value:
+def require(cond, message):
+    if not cond:
         raise ValueError(message)
 
 
 def field(obj, k):
-    value = obj.get(k)
-    require(isinstance(value, str) and value.strip(), f"需要非空文本 {k}")
-    return value.strip()
+    val = obj.get(k)
+    require(isinstance(val, str) and val.strip(), f"需要非空文本 {k}")
+    return val.strip()
 
 
 def number(x):
@@ -47,6 +49,22 @@ def ident(obj):
 
 def normalize(s):
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", s).casefold())
+
+
+def parse_pad_color(raw):
+    if raw is None:
+        return DEFAULT_PAD
+    require(isinstance(raw, str) and re.fullmatch(r"#?[0-9A-Fa-f]{6}", raw.strip()),
+            "pad_color 须为 6 位十六进制颜色，例如 #111111")
+    return raw.strip().lstrip("#").lower()
+
+
+def parse_font(raw):
+    if raw is None:
+        return DEFAULT_FONT
+    require(isinstance(raw, str) and raw.strip() and not re.search(r"[\r\n\x00,{}\\]", raw),
+            "subtitle_font 须为非空且不含特殊控制字符的字体名称")
+    return raw.strip()
 
 
 LAUNCH = {"launch", "spotlight"}
@@ -96,9 +114,9 @@ def launch_brief(topic, version, soundtrack):
     return brief
 
 
-def optional_copy(value):
-    require(value is None or isinstance(value, str), "短句必须为字符串或 null")
-    return (value or "").strip()
+def optional_copy(val):
+    require(val is None or isinstance(val, str), "短句必须为字符串或 null")
+    return (val or "").strip()
 
 
 def assess_launch(rows, frames, warnings):
@@ -106,9 +124,12 @@ def assess_launch(rows, frames, warnings):
     require(proofs, "发布片缺少真实产品依据，请使用 proof 或 result")
     if proofs[0]["start"] >= 8 * FPS:
         warnings.append("前 8 秒未见产品依据，请复核首段承诺")
-    if sum(r["end"] - r["start"] for r in rows if r["caption"]) > frames / 2:
+    caption_frames = sum(r["end"] - r["start"] for r in rows if r["caption"])
+    copy_frames = sum(r["end"] - r["start"] for r in rows if r["copy"])
+    text_frames = sum(r["end"] - r["start"] for r in rows if r["caption"] or r["copy"])
+    if caption_frames > frames / 2:
         warnings.append("逐句字幕超过半片，检查静音时能否看见主角")
-    if sum(r["end"] - r["start"] for r in rows if r["copy"]) > frames / 2:
+    if copy_frames > frames / 2:
         warnings.append("外加短句超过半片，删减与画面重复的文字")
     if len(rows) >= 4 and len({r["end"] - r["start"] for r in rows}) == 1:
         warnings.append("所有镜头等长，检查是否缺少节奏变化和留白")
@@ -116,7 +137,7 @@ def assess_launch(rows, frames, warnings):
         lengths = [r["end"] - r["start"] for r in rows]
         if max(lengths) - min(lengths) <= 2:
             warnings.append("镜头近似等长，检查是否有意等拍")
-    if sum(r["end"]-r["start"] for r in rows if r["caption"] or r["copy"]) > frames/2:
+    if text_frames > frames / 2 and caption_frames <= frames / 2 and copy_frames <= frames / 2:
         warnings.append("字幕与短句合计覆盖超过半片，检查文字是否抢走焦点")
     if all(Path(r["file"]).suffix.lower() in STILLS for r in rows):
         warnings.append("全部素材为静态图片，基础拼接不能呈现动态设计")
@@ -133,10 +154,14 @@ def stamp(frame, ass=False):
 
 def prepare(doc, topic, version):
     """Resolve one version without touching any file."""
+    require("mode" not in doc, "mode 应写在 topic 选题中，不要写在根对象")
+    require("mode" not in version, "mode 应写在 topic 选题中，不要写在版本中")
     tid, vid = ident(topic), ident(version)
     signature(topic)
     mode = mode_of(topic)
     launch = mode in LAUNCH
+    marketing = topic.get("marketing", mode != "tutorial")
+    require(type(marketing) is bool, "marketing 应为布尔值")
     required = ("goal", "object", "title")
     if not launch:
         required += ("next_step",)
@@ -146,6 +171,8 @@ def prepare(doc, topic, version):
     ratio = field(version, "ratio")
     require(ratio in SIZES, "不支持的画幅")
     audio = field(version, "soundtrack")
+    pad_color = parse_pad_color(version.get("pad_color", topic.get("pad_color")))
+    subtitle_font = parse_font(version.get("subtitle_font", topic.get("subtitle_font")))
     brief = launch_brief(topic, version, audio) if launch else {}
     hooks = topic.get("hooks")
     require(isinstance(hooks, list) and 1 <= len(hooks) <= 5, "需要 1–5 个候选开头")
@@ -158,7 +185,7 @@ def prepare(doc, topic, version):
         else:
             choices.add(normalize(visual + field(hook, "line")))
     require(len(choices) == len(hooks), "候选开头重复，请用版本区分文案")
-    if not launch and topic.get("marketing", mode != "tutorial"):
+    if not launch and marketing:
         require(len(hooks) >= 3, "营销片至少需要 3 个候选开头")
     idx = version.get("hook")
     require(type(idx) is int and 1 <= idx <= len(hooks), "hook 必须是从 1 开始的候选序号")
@@ -171,7 +198,7 @@ def prepare(doc, topic, version):
     automatic = launch and target == "auto"
     require(automatic or (number(target) and target > 0), "seconds 须为正数，发布片也可用 auto")
     cursor, rows, warnings, blockers = 0, [], [], []
-    if launch and len(choices) < 3 and topic.get("marketing", True):
+    if launch and len(choices) < 3 and marketing:
         warnings.append("视觉开头不足三种，确认创意已选定或素材有限")
     if doc.get("demo_only") is not False:
         blockers.append("示例或未声明正式项目")
@@ -204,13 +231,13 @@ def prepare(doc, topic, version):
         text = shot.get("caption", "")
         voice = shot.get("voice", "")
         require(isinstance(text, str) and isinstance(voice, str), "字幕与旁白必须是字符串")
+        text, voice = text.strip(), voice.strip()
         visual = field(shot, "visual")
         copy = optional_copy(shot.get("copy")) if launch else ""
         cue = optional_copy(shot.get("cue")) if launch and audio != "silent" else ""
         if launch:
-            require(not voice.strip() or brief["voiceover"], f"镜头 {i} 已关闭旁白，移除 voice 或显式开启")
-            require(not text.strip() or brief["subtitles"], f"镜头 {i} 已关闭字幕，移除 caption 或显式开启")
-            text, voice = text.strip(), voice.strip()
+            require(not voice or brief["voiceover"], f"镜头 {i} 已关闭旁白，移除 voice 或显式开启")
+            require(not text or brief["subtitles"], f"镜头 {i} 已关闭字幕，移除 caption 或显式开启")
         if i == 1:
             visual = field(hook, "visual")
             if launch:
@@ -256,8 +283,8 @@ def prepare(doc, topic, version):
             warnings.extend(report["notes"])
         else:
             warnings.append("未标注认知与可读时间，请人工复核产品辨识、价值、证据与声画节奏")
-        if "value" in version or "value" in topic:
-            spec = version.get("value", topic.get("value"))
+        spec = version.get("value", topic.get("value"))
+        if spec is not None:
             assessment = value.review(spec, rows, doc["assets"], VIDEOS, timing)
             brief["value"] = assessment
             blockers.extend(assessment["blockers"])
@@ -265,6 +292,10 @@ def prepare(doc, topic, version):
         brief["selected_hook"] = idx
         brief["opening_copy"] = rows[0]["copy"]
         assess_launch(rows, cursor, warnings)
+        if brief["subtitles"] and not any(r["caption"] for r in rows):
+            warnings.append("已开启 subtitles，但所有镜头均无字幕内容")
+        if brief["voiceover"] and not any(r["voice"] for r in rows):
+            warnings.append("已开启 voiceover，但所有镜头均无旁白文案")
         if any(r["copy"] for r in rows):
             warnings.append("广告短句仅写入导演方案，基础剪辑器不排版短句")
     else:
@@ -276,20 +307,20 @@ def prepare(doc, topic, version):
             warnings.append("第 8 秒仍未进入结果镜头，请检查是否已展示中间证据")
     checks = {}
     for point in (1, 3, 5, 8):
-        if point > cursor/FPS + 0.001:
+        if point * FPS > cursor:
             continue
         r = next(row for row in rows if row["end"] >= point*FPS)
         current = next((row["n"] for row in rows if row["start"] <= point*FPS < row["end"]), None)
         checks[str(point)] = {"shot": r["n"], "at_shot": current, "visual": r["visual"],
                               "caption": r["caption"]}
     return dict(topic=tid, id=vid, mode=mode, brief=brief, ratio=ratio, platform=version["platform"],
-                audio=audio, frames=cursor, rows=rows, checkpoints=checks,
-                warnings=warnings, blockers=list(dict.fromkeys(blockers)))
+                audio=audio, pad_color=pad_color, subtitle_font=subtitle_font, frames=cursor,
+                rows=rows, checkpoints=checks, warnings=warnings, blockers=list(dict.fromkeys(blockers)))
 
 
-def csvcell(value):
-    value = str(value)
-    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+def csvcell(val):
+    val = str(val)
+    return "'" + val if val.lstrip().startswith(("=", "+", "-", "@")) else val
 
 
 def export(p, t, folder):
@@ -365,12 +396,14 @@ def export(p, t, folder):
         lines.append(f'- {point} 秒 · 前一帧镜头 {r["shot"]}，当帧 {now} · 前帧内容 · {r["visual"]} {r["caption"]} {question}'.rstrip())
     lines.append("## 逐镜复核")
     for r in rows:
-        note = f'- {r["n"]} · {r["start"]/FPS:g}–{r["end"]/FPS:g} 秒 · {r["visual"]} · {r["direction"]}'
+        orig = f'（原镜 {r["original"]}）' if r.get("original") not in (None, r["n"]) else ""
+        note = f'- {r["n"]}{orig} · {r["start"]/FPS:g}–{r["end"]/FPS:g} 秒 · {r["visual"]} · {r["direction"]}'
         for k, name in (("copy", "短句"), ("cue", "声音"), ("voice", "旁白"), ("caption", "字幕")):
             if r[k]:
                 note += f" · {name}「{r[k]}」"
         lines.append(note)
-    lines.extend(["## 注意事项"] + ["- "+s for s in p["blockers"]+p["warnings"]])
+    notes = [f"- [阻断] {s}" for s in p["blockers"]] + [f"- [提醒] {s}" for s in p["warnings"]]
+    lines.extend(["## 注意事项"] + (notes or ["- 无自动化阻断或提醒。"]))
     lines.append("未完成内容审核。请对照原始素材复核事实、来源、可读性、隐私与声音。")
     (folder/"review.md").write_text("\n\n".join(lines)+"\n", encoding="utf-8")
 
@@ -378,12 +411,17 @@ def export(p, t, folder):
 def probe(path):
     cmd = ["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_streams", "-show_format",
            "-of", "json", str(path)]
-    return json.loads(subprocess.check_output(cmd, timeout=60, stderr=subprocess.PIPE))
+    try:
+        out = subprocess.check_output(cmd, timeout=60, stderr=subprocess.PIPE)
+    except FileNotFoundError as exc:
+        raise ValueError("未找到 ffprobe，请先安装 FFmpeg 并加入 PATH") from exc
+    return json.loads(out)
 
 
 def local(root, filename, suffixes):
-    path = (root / filename).resolve()
-    require(not Path(filename).is_absolute() and path.is_relative_to(root) and path.is_file() and path.suffix.lower() in suffixes,
+    base = Path(root).resolve()
+    path = (base / filename).resolve()
+    require(not Path(filename).is_absolute() and path.is_relative_to(base) and path.is_file() and path.suffix.lower() in suffixes,
             f"素材须位于项目内且格式可用：{filename}")
     return path
 
@@ -395,7 +433,34 @@ def stream(info, kind):
 
 
 def duration(info, track):
-    return float(track.get("duration", info["format"].get("duration", 0)))
+    for source in (track, info.get("format", {})):
+        raw = source.get("duration") if isinstance(source, dict) else None
+        if raw is None or raw == "N/A":
+            continue
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(val) and val > 0:
+            return val
+    return 0.0
+
+
+def has_rotation(video):
+    candidates = [m.get("rotation") for m in video.get("side_data_list", []) if isinstance(m, dict)]
+    tags = video.get("tags")
+    if isinstance(tags, dict) and "rotate" in tags:
+        candidates.append(tags["rotate"])
+    for raw in candidates:
+        if raw is None or raw == "":
+            continue
+        try:
+            angle = float(raw)
+        except (TypeError, ValueError):
+            return True
+        if math.isfinite(angle) and abs(angle % 360) > 1e-6:
+            return True
+    return False
 
 
 def preflight(p, root, cache):
@@ -412,13 +477,15 @@ def preflight(p, root, cache):
             require(r["source"] == 0, "静态素材的 in 应为 0")
         if r["crop"] != "fit":
             x, y, w, h = r["crop"]
-            require(not any(m.get("rotation") for m in video.get("side_data_list", [])),
-                    "裁切前须将有旋转标签的素材转正")
-            require(x+w <= video["width"] and y+h <= video["height"], "取景越过素材边界")
+            require(not has_rotation(video), "裁切前须将有旋转标签的素材转正")
+            vw, vh = video.get("width"), video.get("height")
+            require(type(vw) is int and type(vh) is int and x+w <= vw and y+h <= vh, "取景越过素材边界")
         r["path"] = path
     if p["audio"] != "silent":
         path = local(root, p["audio"], AUDIO)
-        info = probe(path)
+        if path not in cache:
+            cache[path] = probe(path)
+        info = cache[path]
         seconds = duration(info, stream(info, "audio"))
         require(seconds+0.04 >= p["frames"]/FPS, "混音文件比画面短")
         edit = p["brief"].get("edit")
@@ -430,10 +497,11 @@ def preflight(p, root, cache):
 def subtitles(p):
     w, h = SIZES[p["ratio"]]
     size = round(min(w,h)*0.046)
+    font = p.get("subtitle_font", DEFAULT_FONT)
     lines = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}",
              "WrapStyle: 2", "ScaledBorderAndShadow: yes", "[V4+ Styles]",
              "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-             f"Style: Default,Noto Sans CJK SC,{size},&H00FFFFFF,&H00FFFFFF,&H200B1712,&H200B1712,0,0,0,0,100,100,0,0,3,6,0,2,48,48,{round(h*0.14)},1",
+             f"Style: Default,{font},{size},&H00FFFFFF,&H00FFFFFF,&H30111111,&H30111111,0,0,0,0,100,100,0,0,3,6,0,2,48,48,{round(h*0.14)},1",
              "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for r in p["rows"]:
         if r["caption"]:
@@ -444,6 +512,7 @@ def subtitles(p):
 
 def command(p):
     w,h = SIZES[p["ratio"]]
+    pad = p.get("pad_color", DEFAULT_PAD)
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-n"]
     graph = []
     for i, r in enumerate(p["rows"]):
@@ -454,14 +523,14 @@ def command(p):
         else:
             cmd += ["-ss", str(r["source"])]
         frames = r["end"] - r["start"]
-        cmd += ["-t", str((frames+2)/FPS), "-i", str(path)]
+        cmd += ["-t", str((frames+6)/FPS), "-i", str(path)]
         crop = ""
         if r["crop"] != "fit":
             x,y,cw,ch = r["crop"]
             crop = f"crop={cw}:{ch}:{x}:{y},"
         graph.append(f"[{i}:v:0]fps={FPS},trim=end_frame={frames},setpts=PTS-STARTPTS,{crop}"
                      f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
-                     f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x15221e,setsar=1,format=yuv420p[v{i}]")
+                     f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x{pad},setsar=1,format=yuv420p[v{i}]")
     n = len(p["rows"])
     if "mix" in p:
         cmd += ["-protocol_whitelist","file","-i",str(p["mix"])]
@@ -481,7 +550,10 @@ def render(p, folder):
         path = Path(tmp)
         if any(r["caption"] for r in p["rows"]):
             (path/"captions.ass").write_text(subtitles(p), encoding="utf-8")
-        subprocess.run(command(p), cwd=path, check=True, stderr=subprocess.PIPE)
+        try:
+            subprocess.run(command(p), cwd=path, check=True, timeout=600, stderr=subprocess.PIPE)
+        except FileNotFoundError as exc:
+            raise ValueError("未找到 ffmpeg，请先安装 FFmpeg 并加入 PATH") from exc
         video = path/"preview.mp4"
         info = probe(video)
         v = stream(info, "video")
@@ -491,10 +563,18 @@ def render(p, folder):
         video.rename(folder/"preview.mp4")
 
 
-def run(doc, root, out, action):
+def run(doc, root, out, action, only=None):
     require(isinstance(doc, dict) and isinstance(doc.get("assets"),dict), "需要素材表 assets")
     topics = doc.get("topics")
     require(isinstance(topics,list) and topics, "需要非空 topics 数组")
+    selected = None
+    if only is not None:
+        selected = {x.strip().casefold() for x in only if isinstance(x, str) and x.strip()}
+        require(selected, "only 需指定至少一个有效版本 ID")
+        available = {v["id"].strip().casefold() for t in topics if isinstance(t, dict)
+                     for v in (t.get("versions") or []) if isinstance(v, dict) and isinstance(v.get("id"), str)}
+        missing = sorted(selected - available)
+        require(not missing, f"未找到指定版本：{', '.join(missing)}")
     out.mkdir(parents=True, exist_ok=False)
     log, ids, keys, seen, cache = [], set(), set(), {}, {}
     concepts = {}
@@ -512,6 +592,12 @@ def run(doc, root, out, action):
             log.append(dict(topic_index=index,status="error",message=str(exc)))
             continue
         for vi,v in enumerate(vv,1):
+            if selected is not None:
+                vid_raw = v.get("id") if isinstance(v, dict) else None
+                if not isinstance(vid_raw, str) or vid_raw.strip().casefold() not in selected:
+                    if isinstance(vid_raw, str) and vid_raw.strip():
+                        keys.add(vid_raw.strip().casefold())
+                    continue
             record = dict(topic=tid,version_index=vi,status="error")
             log.append(record)
             try:
@@ -553,14 +639,17 @@ def main():
     ap.add_argument("action", choices=["plan","check","render"])
     ap.add_argument("project",type=Path)
     ap.add_argument("--out",type=Path,required=True,help="new output directory")
+    ap.add_argument("--only",action="append",metavar="VERSION_ID",
+                    help="only process specified version ID(s); may be repeated")
     args = ap.parse_args()
     try:
         doc = json.loads(args.project.read_text(encoding="utf-8-sig"))
-        log = run(doc,args.project.resolve().parent,args.out.resolve(),args.action)
+        log = run(doc,args.project.resolve().parent,args.out.resolve(),args.action,only=args.only)
     except (ValueError,OSError) as exc:
         ap.error(str(exc))
     for r in log:
-        print(r.get("topic",r.get("topic_index")), r.get("version","-"), r["status"], r.get("message",""))
+        detail = r.get("message") or ("; ".join(r.get("blockers", [])) if r["status"] == "blocked" else "")
+        print(r.get("topic",r.get("topic_index")), r.get("version","-"), r["status"], detail)
     print(args.out/"manifest.json")
     return int(any(r["status"] in ("error","blocked") for r in log))
 

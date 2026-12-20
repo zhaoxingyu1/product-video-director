@@ -27,25 +27,31 @@ def fmt(x):
 
 def compare(pair, blockers):
     """One common scope, two explicitly named sources, one unit per metric."""
+    require(isinstance(pair, dict), "comparison 应为对象")
     label(pair, "scope")
     label(pair, "difference")
-    sides = [pair[k] for k in ("baseline", "alternative")]
-    for side in sides:
+    sides = []
+    for k in ("baseline", "alternative"):
+        side = pair.get(k)
+        require(isinstance(side, dict), f"comparison 缺少对象 {k}")
         label(side, "origin")
+        sides.append(side)
     require(label(sides[0], "name") != label(sides[1], "name"), "两个参照须可区分")
     if pair.get("comparable") is not True:
         blockers.append("比较范围、来源或条件待核实，先展示单项事实")
-    metrics = pair["metrics"]
+    metrics = pair.get("metrics")
     require(isinstance(metrics, dict) and metrics, "比较需登记同口径指标")
     results = {}
     for name, m in metrics.items():
         require(isinstance(name, str) and name.strip(), "需要指标名称")
+        require(isinstance(m, dict) and "a" in m and "b" in m, f"指标 {name} 需包含对象及 a、b 数值")
         unit, source = label(m, "unit"), label(m, "source")
         a, b = number(m["a"]), number(m["b"])
         with localcontext() as ctx:
             ctx.prec = max(40, len(str(m["a"])) + len(str(m["b"])) + 12,
                            abs(a.adjusted()-b.adjusted())+50)
             delta = b-a
+            delta = delta if delta else abs(delta)
             row = dict(a=fmt(a), b=fmt(b), unit=unit, source=source, delta=fmt(delta),
                        delta_unit="个百分点" if unit == "%" else unit, relative_pct=None)
             if a > 0 and b >= 0 and unit != "%":
@@ -56,6 +62,7 @@ def compare(pair, blockers):
     statements = pair.get("statements", [])
     require(isinstance(statements, list), "statements 应为数组")
     for statement in statements:
+        require(isinstance(statement, dict) and "value" in statement, "statements 各项须为含 value 的对象")
         key, form = label(statement, "metric"), label(statement, "form")
         require(form in ("delta", "relative_pct"), "只支持差值或相对变化")
         result = results.get(key)
@@ -75,9 +82,11 @@ def review(spec, rows, assets, video_extensions, timing=None):
     require(isinstance(spec, dict), "value 应为对象")
     for key in ("motivation", "selection", "objection", "boundary", "next_step", "claim"):
         label(spec, key)
+    continuous = spec.get("continuous", False)
+    require(type(continuous) is bool, "continuous 应为布尔值")
     blockers, notes = [], []
     claim = label(spec, "claim")
-    evidence = spec["evidence"]
+    evidence = spec.get("evidence")
     require(isinstance(evidence, list) and evidence, "请指定承担主张的原始镜号")
     require(all(type(i) is int and i > 0 for i in evidence) and len(set(evidence)) == len(evidence),
             "证据镜号须为不重复正整数")
@@ -90,15 +99,15 @@ def review(spec, rows, assets, video_extensions, timing=None):
         asset = assets[r["asset"]]
         if asset["kind"] not in ("screen", "capture", "photo") or asset.get("supports") != claim:
             blockers.append(f"原镜 {i} 的素材类型或主张不匹配")
-        if spec.get("continuous", False) and (
+        if continuous and (
                 asset["kind"] != "capture" or Path(r["file"]).suffix.lower() not in video_extensions):
             blockers.append(f"原镜 {i} 需连续实拍或录屏")
-    if timing is not None and timing["claim"] != claim:
+    if timing is not None and timing.get("claim") != claim:
         blockers.append("阅读检查与购买理由使用了不同的主张")
     if spec.get("checked") is not True:
         blockers.append("关键变化与能力边界待核实")
-    require(type(spec.get("continuous", False)) is bool, "continuous 应为布尔值")
-    results = compare(spec["comparison"], blockers) if "comparison" in spec else {}
+    comp = spec.get("comparison")
+    results = compare(comp, blockers) if comp is not None else {}
     if len(results) > 1:
         notes.append("先展示一个主指标，核对其他变化是否影响选择，保留必要取舍")
     return dict(brief=spec, metrics=results, blockers=blockers, notes=notes)
@@ -123,4 +132,7 @@ def markdown(report):
             relative = "" if pct is None else f" · 相对变化约 {pct}%"
             lines.append(f'- {prefix} · {name} · {item["a"]} → {item["b"]} {item["unit"]} · '
                          f'差值 {item["delta"]} {item["delta_unit"]}{relative} · 依据 {item["source"]}')
+        for st in c.get("statements", []):
+            kind = "差值" if st["form"] == "delta" else "相对变化"
+            lines.append(f'- 拟用表述 · {st["metric"]}（{kind}）· {st["value"]} {st["unit"]}')
     return lines

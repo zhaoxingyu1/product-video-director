@@ -103,6 +103,57 @@ class DirectorTests(unittest.TestCase):
         self.doc["assets"]["stock"]["kind"]="illustration"
         self.assertEqual(self.go("check")[0]["status"],"blocked")
 
+    def test_duration_na_and_tags_rotate(self):
+        self.verified_fixture()
+        (self.root/"media").mkdir()
+        for a in self.doc["assets"].values():
+            (self.root/a["file"]).touch()
+        na_info = {"streams":[{"codec_type":"video","width":1920,"height":1080,"duration":"N/A"}],
+                   "format":{"duration":"10"}}
+        with patch.object(d, "probe", return_value=na_info):
+            p = d.prepare(self.doc, self.topic, self.mobile)
+            d.preflight(p, self.root, {})
+        rotated = {"streams":[{"codec_type":"video","width":1920,"height":1080,"duration":"10",
+                               "tags":{"rotate":"90"}}], "format":{}}
+        with patch.object(d, "probe", return_value=rotated):
+            p = d.prepare(self.doc, self.topic, self.mobile)
+            with self.assertRaisesRegex(ValueError, "旋转"):
+                d.preflight(p, self.root, {})
+        zero_rot = {"streams":[{"codec_type":"video","width":1920,"height":1080,"duration":"10",
+                                "tags":{"rotate":"0"}, "side_data_list":[{"rotation":0}]}], "format":{}}
+        with patch.object(d, "probe", return_value=zero_rot):
+            p = d.prepare(self.doc, self.topic, self.mobile)
+            d.preflight(p, self.root, {})
+
+    def test_only_version_filter(self):
+        log = d.run(self.doc, self.root, self.out, "plan", only=["stock-web"])
+        self.assertEqual([r["version"] for r in log], ["stock-web"])
+        self.assertFalse((self.out/"stock-mobile").exists())
+        self.assertTrue((self.out/"stock-web"/"review.md").exists())
+        with self.assertRaisesRegex(ValueError, "未找到指定版本"):
+            d.run(self.doc, self.root, self.root/"out2", "plan", only=["missing-id"])
+
+    def test_pad_color_and_subtitle_font(self):
+        self.mobile["pad_color"] = "#0A1B2C"
+        self.mobile["subtitle_font"] = "PingFang SC"
+        p = d.prepare(self.doc, self.topic, self.mobile)
+        for row in p["rows"]:
+            row["path"] = Path(row["file"])
+        self.assertIn("color=0x0a1b2c", d.command(p)[d.command(p).index("-filter_complex")+1])
+        self.assertIn("PingFang SC", d.subtitles(p))
+        self.mobile["pad_color"] = "red"
+        with self.assertRaisesRegex(ValueError, "pad_color"):
+            d.prepare(self.doc, self.topic, self.mobile)
+
+    def test_mode_placement_rejected(self):
+        self.mobile["mode"] = "demo"
+        with self.assertRaisesRegex(ValueError, "mode"):
+            d.prepare(self.doc, self.topic, self.mobile)
+        del self.mobile["mode"]
+        self.doc["mode"] = "demo"
+        with self.assertRaisesRegex(ValueError, "mode"):
+            d.prepare(self.doc, self.topic, self.mobile)
+
 
 class LaunchTests(unittest.TestCase):
     def setUp(self):

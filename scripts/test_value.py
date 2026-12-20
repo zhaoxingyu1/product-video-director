@@ -134,6 +134,19 @@ class Reviews(unittest.TestCase):
         self.task["windows"] = []
         self.assertEqual(self.plan()["brief"]["review"]["reading"][0]["missing_frames"], 99)
 
+    def test_null_value_and_null_comparison(self):
+        self.topics[2]["value"]["comparison"] = None
+        plan = self.plan(2)
+        self.assertEqual(plan["brief"]["value"]["metrics"], {})
+        self.assertEqual(plan["blockers"], [])
+        self.topics[0]["versions"][0]["value"] = None
+        self.assertNotIn("value", self.plan(0)["brief"])
+
+    def test_non_bool_continuous_rejected(self):
+        self.topics[0]["value"]["continuous"] = "yes"
+        with self.assertRaisesRegex(ValueError, "continuous"):
+            self.plan(0)
+
 
 if __name__ == "__main__":
     unittest.main()
